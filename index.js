@@ -16,12 +16,12 @@
  *   desktop    installed version, channel, and feed URL
  *   settings   profile reads and writes
  *   feed       pure feed parsing, version comparison, release selection
- *   http       one deadline-bounded GET
- *   installer  download, SHA-512, Authenticode, and the detached waiter
+ *   http       Electron net.fetch bridge with a Node fetch fallback
+ *   installer  download, size/digest checks, Authenticode, and the detached waiter
  *   update     the upstream update flow
- *   alpha      pure alpha tag helpers
- *   git        clone, fetch, checkout, and cleanup of the source tree
- *   alpha-run  the alpha check and build hand-off flow
+ *   releases   pure alpha/rc channel URLs, file names, and release-page parsing
+ *   git        `git ls-remote` for tag discovery
+ *   alpha-run  pre-release installer discovery, download, and hand-off
  *   view       the public snapshot
  *   service    the typert dispatch service
  *   tool       the `dsh_update_check` agent tool
@@ -74,19 +74,11 @@ export const inject = ['configEditor', 'tools']
 /** `launch` checks once per desktop start; `daily` at most once each 24 hours; `off` only when asked. */
 export const Config = z.object({
   cadence: z.string().default('launch').volatile(),
-  /** Alpha monitoring reads the GitHub tags of the upstream repository. */
+  /** Pre-release monitoring reads upstream tags and the two installer channels. */
   alphaEnabled: z.boolean().default(false).volatile(),
-  /** Source checkout, toolchain hints, and post-install cleanup. */
+  /** Post-install cleanup for the downloaded pre-release installer. */
   source: z.object({
-    directory: z.string().default('').volatile(),
-    nodePath: z.string().default('').volatile(),
-    registry: z.string().default('').volatile(),
-    certificateFile: z.string().default('').volatile(),
-    signTool: z.string().default('').volatile(),
-    keyContainer: z.string().default('').volatile(),
-    signatureCacheDir: z.string().default('').volatile(),
     deleteInstaller: z.boolean().default(false).volatile(),
-    deleteSource: z.boolean().default(false).volatile(),
   }),
 })
 
@@ -109,7 +101,7 @@ export function apply(ctx, config) {
       void settleAlpha()
     }, 2000)
     return () => clearTimeout(timer)
-  }, 'dsh-update-checker: settle the previous alpha hand-off')
+  }, 'dsh-update-checker: settle the previous pre-release hand-off')
 
   ctx.effect(() => {
     const timer = setTimeout(() => {

@@ -37,7 +37,7 @@ test('sameDigest requires identical base64 digests', () => {
   assert.equal(sameDigest('AAAA', 'AAA'), false)
 })
 
-test('renderReport names the channel, versions, and alpha state', () => {
+test('renderReport names the channel, versions, and pre-release state', () => {
   const report = renderReport({
     applicable: true,
     channel: 'nightly',
@@ -48,18 +48,16 @@ test('renderReport names the channel, versions, and alpha state', () => {
     prompt: true,
     alpha: {
       enabled: true,
-      path: 'D:\\build\\deepseek-harness',
       phase: 'available',
-      latest: { tag: 'dsh-v0.2.3-alpha.2' },
-      keepSource: true,
+      latest: { version: '0.2.3-alpha.4', source: 'github' },
     },
   })
   assert.match(report, /channel: nightly/)
   assert.match(report, /installed: 0\.2\.2-rc\.5/)
   assert.match(report, /upstream: 0\.2\.3/)
   assert.match(report, /stagingPercentage: 10/)
-  assert.match(report, /alpha monitoring: on/)
-  assert.match(report, /dsh-v0\.2\.3-alpha\.2/)
+  assert.match(report, /pre-release monitoring: on/)
+  assert.match(report, /0\.2\.3-alpha\.4 \(github\)/)
   assert.match(report, /cannot download or install/)
 })
 

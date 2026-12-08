@@ -1,6 +1,6 @@
 # dsh-update-checker
 
-A DeepSeek Harness desktop plugin that reads the upstream update feed directly, compares versions, and installs only after you confirm. It also watches the upstream alpha tags and hands a source build to a fresh Harness session.
+A DeepSeek Harness desktop plugin that reads the upstream update feed directly, compares versions, and installs only after you confirm. It also watches alpha and rc tags and downloads the installer directly from the official bin directory or your GitHub releases, preferring the official channel when both carry the same version.
 
 The built-in updater hides a build when this machine falls outside the feed's staged-rollout percentage. This plugin reads the same feed, reports the percentage, and ignores it: a newer version is offered regardless. Download and install still require a click in **Settings → General**.
 
@@ -8,7 +8,7 @@ The built-in updater hides a build when this machine falls outside the feed's st
 
 - Windows x64. The desktop probe, installer hand-off, and Authenticode check are Windows-only; the plugin reports `applicable: false` elsewhere.
 - DeepSeek Harness desktop on the **development (nightly)** channel. On the stable channel the built-in updater keeps its normal row and this plugin stays hidden.
-- `dsh ^0.2.3-alpha.2`, Node 22 or newer for the repository checks, and `git` on `PATH` for alpha monitoring.
+- `dsh ^0.2.3-alpha.2`, Node 22 or newer for the repository checks, and `git` on `PATH` for tag discovery.
 
 ## What the settings row does
 
@@ -21,54 +21,57 @@ While the development channel is selected, **Settings → General** shows **Chec
 
 The installer is never launched by an agent tool. The `dsh_update_check` tool only reports what the feed says.
 
-## Alpha monitoring
+## Alpha / RC installers
 
-Settings → General also shows **Alpha monitoring**. When it is on, the plugin lists `https://github.com/deepseek-ai/deepseek-harness/tags` with `git ls-remote`, picks the highest `dsh-v*` `-alpha.N` tag, and compares it with the installed version.
+Settings → General also shows **Alpha / RC installers**. When it is on, the plugin reads `-alpha.N` and `-rc.N` tags from both `deepseek-ai/deepseek-harness` and `guyu233/deepseek-harness`, then looks for an installer for the newest versions first.
+
+The two channels are:
+
+- **Official**: `https://download.deepseek.com/dsh-desk/bin/win-x64/deepseek-harness-<version>-win-x64.exe`. The directory has no listing, so each candidate URL is probed with a HEAD request.
+- **Your GitHub releases**: assets on `https://github.com/guyu233/deepseek-harness/releases`. The expanded-assets page supplies the exact file name and SHA-256.
+
+When both channels carry the same version, the official file wins. Only the semantic version is compared: trailing build markers such as `-unsigned` are ignored, and `deepseek-harness-0.2.3-alpha.4-win-x64-unsigned.exe` is treated as version `0.2.3-alpha.4`.
 
 A confirmation card offers three paths:
 
-- **Build alpha**: clone the exact tag (or `git fetch` plus a tag checkout in an existing clone) into the configured source directory, register that folder as a workspace, and open a new session with a build prompt. The prompt tells the session to follow the repository's own README and packaging scripts, set up the toolchain, produce a versioned installer, and sign it. The plugin never configures the toolchain, never builds, and never installs the result; you install the installer the session reports.
+- **Download**: fetch the installer, verify it, then arm the same quit-then-install waiter as the stable updater. Official files must have a valid Authenticode signature naming DeepSeek; unsigned GitHub builds are checked against their file size and the SHA-256 published on the release page when that page is readable.
 - **Not now**: close the card; the next check can offer it again.
 - **Skip this version**: stop offering that version until you ask again.
 
-The source directory must be an absolute path outside the app install directory and the plugin data directory. It must be empty, missing, or an existing `deepseek-harness` work tree; any other repository is refused before git runs.
-
-Toolchain and signing hints (`nodePath`, `registry`, `certificateFile`, `signTool`, `keyContainer`, `signatureCacheDir`) live under **Toolchain and signing settings** and are copied into the build prompt.
-
-**Keep the source** controls what happens after the built version is installed. When it stays on, later alpha builds reuse the folder with `git fetch` and a tag checkout. When it is off, once the installed version matches the built tag, the plugin verifies the folder is a `deepseek-harness` work tree and removes it with `git clean`, `git reset --hard`, and a recursive delete.
+At most the newest eight versions newer than the installed build are probed, so a tag without a published installer does not stall the check. A dead install waiter clears the hand-off and offers the version again; a successful install clears it once the desktop reports the new version.
 
 ## Agent tool
 
-`dsh_update_check` returns a text report: channel, installed version, feed version, cadence, phase, staging percentage, and the alpha state. Two optional arguments:
+`dsh_update_check` returns a text report: channel, installed version, feed version, cadence, phase, staging percentage, and the pre-release installer state. Two optional arguments:
 
-- `refresh: true` — fetch the feed again instead of returning the cached snapshot. When alpha monitoring is on, the alpha tags are refreshed too.
+- `refresh: true` — fetch the feed again instead of returning the cached snapshot. When pre-release monitoring is on, the alpha/rc channels are refreshed too.
 - `cadence: "launch" | "daily" | "off"` — change the automatic check.
 
-It cannot download, install, or start a build. Those actions stay in the settings UI, where the user sees the confirmation.
+It cannot download or install. Those actions stay in the settings UI, where the user sees the confirmation.
 
 ## Project layout
 
 | Path | Purpose |
 | --- | --- |
 | `index.js` | Host entry: loads the desktop packages, declares `Config`, registers the tool and the dispatch service, schedules the launch checks. |
-| `client.js` | Client half: settings rows, confirmation cards, eight locale tables, and the session hand-off that pastes the build prompt. |
+| `client.js` | Client half: settings rows, confirmation cards, and eight locale tables. |
 | `lib/feed.js` | Dependency-free electron-builder YAML reader, version comparison, channel URL, installer URL guard, release selection. |
-| `lib/alpha.js` | Pure alpha helpers: tag parsing, newest-alpha selection, repository matching, source-path guard, build prompt. |
+| `lib/releases.js` | Pure alpha/rc helpers: tag parsing, channel URLs, installer-name version parsing, release-page asset and SHA-256 parsing. |
 | `lib/update.js` | Update flow: feed check, automatic cadence, confirmed download and hand-off. |
-| `lib/installer.js` | Installer transfer, SHA-512, Authenticode, and the detached install waiter. |
-| `lib/alpha-run.js` | Alpha flow: tag check, source sync, workspace registration, settle and cleanup. |
-| `lib/git.js` | Timeout-bounded git commands and work-tree validation. |
+| `lib/installer.js` | Streaming download with size/digest checks, Authenticode, and the detached install waiter. |
+| `lib/alpha-run.js` | Pre-release flow: tag discovery, official-first probing, GitHub asset resolution, download and hand-off. |
+| `lib/git.js` | Timeout-bounded `git ls-remote` for tag discovery. |
 | `lib/view.js` | Public snapshot for the client and the agent tool. |
 | `lib/service.js` | Typert dispatch endpoints consumed by `client.js`. |
 | `lib/tool.js` | Registration of `dsh_update_check`. |
-| `lib/settings.js` | Profile reads and writes for cadence, alpha switch, source path, and toolchain hints. |
+| `lib/settings.js` | Profile reads and writes for cadence, the pre-release switch, and installer cleanup. |
 | `lib/state.js` | Durable `state.json` under the plugin data directory. |
 | `lib/desktop.js` | Installed version, selected channel, and feed URL from the packaged shell. |
 | `lib/paths.js` | Data directory and desktop shell paths. |
 | `lib/runtime.js` | Mutable state for this loaded copy of the plugin. |
 | `lib/constants.js` | Shared timeouts, byte limits, and the package name. |
 | `lib/errors.js` | One-line messages and the client error codes. |
-| `lib/http.js` | One deadline-bounded GET. |
+| `lib/http.js` | Electron `net.fetch` bridge (Chromium proxy support) with a Node `fetch` fallback. |
 | `lib/report.js` | Text report for the agent tool. |
 | `lib/typert.host.js` | Build-time typert contract. It must not import bare packages. |
 | `locale/` | Plugin metadata translations (`en.json`, `zh.json`). |
@@ -94,24 +97,29 @@ To use a local checkout, install the folder the same way as any other DSH plugin
 
 Under `%LOCALAPPDATA%\dsh-update-checker`:
 
-- `state.json` — last check times, dismissed versions, the installer hand-off, and the alpha hand-off/source record.
-- `installer.exe` — the verified installer, kept until the app version matches it (and optionally deleted after install).
-- `installer.exe.partial` — only while a transfer is running.
-- `install.log` — the detached waiter's log.
+- `state.json` — last check times, dismissed versions, the update hand-off, and the pre-release hand-off.
+- `installer.exe` — the verified stable/nightly installer, kept until the app version matches it (and optionally deleted after install).
+- `installer.exe.partial` — only while a stable/nightly transfer is running.
+- `install.log` — the stable/nightly waiter's log.
+- `alpha-installer.exe` — the verified alpha/rc installer.
+- `alpha-installer.exe.partial` — only while a pre-release transfer is running.
+- `alpha-install.log` — the pre-release waiter's log.
 
 ## Security notes
 
-- The installer URL must be HTTPS and on the same host as the feed; redirects off that host are refused.
-- The download is written to a `.partial` file, checked for size and SHA-512, then Authenticode-checked before it gets its final name.
-- The Authenticode check requires `Status: Valid` and a signer subject containing `DeepSeek`. It does not pin a certificate thumbprint or publisher name.
-- Alpha git commands run with `GIT_TERMINAL_PROMPT=0` and a deadline, so a private or broken remote cannot hold the app open.
-- The source cleanup accepts only a directory that git itself confirms is the `deepseek-harness` work tree, and only outside the app install and plugin data directories.
+- The stable feed installer URL must be HTTPS and on the same host as the feed; `selectRelease` refuses a URL on another host.
+- Every download is written to a `.partial` file, checked for size and its published digest, then renamed only after the optional Authenticode check.
+- Stable/nightly installers and official alpha/rc installers require `Status: Valid` and a signer subject containing `DeepSeek`. It does not pin a certificate thumbprint or publisher name.
+- Your GitHub builds are unsigned. The plugin therefore checks the file size and, when the expanded-assets page is readable, the published SHA-256. It never treats an unsigned file as Authenticode-valid; the confirmation card says the build is unsigned.
+- `git ls-remote` runs with `GIT_TERMINAL_PROMPT=0` and a deadline, so a private or broken remote cannot hold the app open.
+- GitHub requests use Electron's Chromium network stack, which follows the Windows proxy configuration. If the bridge is unavailable, the plugin falls back to Node `fetch`; in that mode a proxy configured only in Windows may not be used.
 
 ## Known limitations
 
 - Windows x64 only; the settings row reports `applicable: false` on other platforms.
 - A download cannot be cancelled from the UI; it runs until it completes, fails, or hits its 30-minute deadline.
-- Alpha builds are deliberately handed to a session. The plugin does not verify the resulting installer, and it does not install it.
+- GitHub's expanded-assets page is HTML, not an API. If its layout changes, the plugin falls back to the conventional `-unsigned` file name and skips SHA-256 verification, keeping only the size check.
+- The official bin directory has no index. Version discovery depends on upstream tags plus a HEAD probe for each candidate; at most eight newer versions are checked per run.
 - The feed's staged-rollout percentage is reported but never used; that is the point of the plugin, not a bug.
 
 ## License

@@ -1,17 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-08
 
 ### Changed
 
-- Split the Host entry (`index.js`, 1672 lines) into domain modules under `lib/`: constants, runtime state, paths, durable state, desktop probing, settings, feed, HTTP, installer, update flow, git, alpha flow, view, dispatch service, agent tool, and report. `index.js` now only loads the desktop packages, declares the config schema, and wires the effects.
-- Added a `node:test` suite for feed parsing, version precedence, alpha tag selection, source-path guards, prompt shaping, error mapping, reporting, and a stubbed host load. Added `npm run check` and `npm test`.
-- Added `.gitignore`, `.editorconfig`, `LICENSE`, `docs/architecture.md`, and a full README. `package.json` now declares `repository`, `homepage`, `bugs`, and ships `lib/` plus `LICENSE`.
+- Alpha/RC monitoring no longer clones the source or opens a build session. It reads alpha and rc tags from the upstream and user repositories and downloads the installer directly.
+- Added two installer channels: the official `download.deepseek.com/dsh-desk/bin/win-x64/` directory and `github.com/guyu233/deepseek-harness/releases`. The official file wins when both channels carry the same version.
+- Version selection compares semantic versions only and ignores build suffixes after `-win-x64`, including `-unsigned`.
+- Official pre-release installers use the existing Authenticode check. Unsigned GitHub builds use the file size and the release page's SHA-256 when available.
+- Added a separate `alpha-installer.exe` / `alpha-install.log` / `state.alpha.handoff` path so a pre-release install cannot overwrite the stable/nightly hand-off.
+- HTTP now goes through Electron's `net.fetch` when available, so GitHub requests follow the Windows proxy configuration. Node `fetch` remains the fallback.
+- Removed the source directory, keep/delete source, Node path, registry, certificate, signtool, key container, and signature cache settings. The only remaining `source` setting is `deleteInstaller`; legacy values are ignored.
+- Split the Host entry into `lib/` modules, added `node:test` coverage, `npm run check`, architecture docs, and a full README.
 
 ### Compatibility
 
-- No change to the exported `name`, `inject`, `Config`, or `apply`, to the typert endpoint names, to the client half, or to the files written under the plugin data directory.
-- The plugin version stays at `0.2.0`; this is a repository-only reorganization.
+- Breaking endpoint change: `alphaStart` and `alphaConsume` are gone; `alphaDownload` replaces them. The client half is updated in step.
+- `Config.source` now only declares `deleteInstaller`. Old profiles with source/toolchain keys still load; the extra keys are ignored.
+- The plugin version is `0.3.0`.
 
 ## 0.2.0 — 2026-11-23
 

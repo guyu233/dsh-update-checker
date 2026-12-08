@@ -50,7 +50,7 @@ test('apply registers the service, the tool, and the timed checks', async () => 
   assert.equal(effects.length, 4)
   assert.deepEqual(effects.map((entry) => entry.label), [
     'dsh-update-checker: release the host context',
-    'dsh-update-checker: settle the previous alpha hand-off',
+    'dsh-update-checker: settle the previous pre-release hand-off',
     'dsh-update-checker: automatic upstream check',
     'dsh-update-checker: upstream check tool',
   ])

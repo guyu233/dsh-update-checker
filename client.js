@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-update-checker'
     const ENDPOINTS = [
       'status', 'check', 'setCadence', 'dismiss', 'later', 'ask', 'update',
-      'alphaStatus', 'alphaCheck', 'alphaConfig', 'alphaStart', 'alphaAsk', 'alphaLater', 'alphaDismiss', 'alphaConsume',
+      'alphaStatus', 'alphaCheck', 'alphaConfig', 'alphaDownload', 'alphaAsk', 'alphaLater', 'alphaDismiss',
     ]
 
     function describe(error) {
@@ -118,50 +118,38 @@ window.__ModuleLoader__.load({
       errorBusy: 'That update is no longer current. Check again.',
       errorConfig: 'The setting could not be saved.',
       errorGeneric: 'The update check failed.',
-      alphaTitle: 'Alpha build monitoring',
-      alphaDescription: 'Reads the upstream GitHub tags, clones the newest alpha source into the configured directory, then opens a new session with a build prompt. The session configures the toolchain, packages the installer, and signs it; this plugin only prepares the source.',
-      alphaEnable: 'Enable alpha monitoring',
-      alphaChecking: 'Reading upstream tags…',
-      alphaCurrent: 'The installed build already matches the newest alpha tag.',
-      alphaAvailable: 'Upstream alpha {version} is newer.',
-      alphaCloning: 'Preparing the source ({step})…',
-      alphaStepClone: 'cloning',
-      alphaStepFetch: 'fetching tags',
-      alphaStepCheckout: 'checking out the tag',
-      alphaStepSubmodules: 'updating submodules',
-      alphaReady: 'Source ready. Opening a session with the build prompt…',
-      alphaHanded: 'The build prompt was placed in a new session. Follow the build there, then install the installer it reports.',
-      alphaDisabled: 'Alpha monitoring is off.',
-      alphaPath: 'Source directory',
-      alphaPathPlaceholder: 'Absolute path for the deepseek-harness checkout',
-      alphaChoose: 'Choose folder',
-      alphaKeepSource: 'Keep the source after install (later updates fetch with git)',
-      alphaDeleteHint: 'Without it, the checkout is cleaned with git and removed once the installed version matches.',
-      alphaCheck: 'Check alpha tags',
-      alphaUpdate: 'Build alpha {version}',
-      alphaAdvanced: 'Toolchain and signing settings',
-      alphaAdvancedHide: 'Hide toolchain and signing settings',
-      alphaNodePath: 'Node executable',
-      alphaRegistry: 'npm registry',
-      alphaCertificate: 'Certificate file',
-      alphaSignTool: 'signtool',
-      alphaKeyContainer: 'Key container',
-      alphaSignatureCacheDir: 'Signature cache',
+      alphaTitle: 'Alpha / RC installers',
+      alphaDescription: 'Reads alpha and rc tags, then downloads the installer directly from the official bin directory or your GitHub releases. When both channels carry the same version, the official one wins. Only the version is compared; build suffixes such as -unsigned are ignored.',
+      alphaEnable: 'Enable pre-release monitoring',
+      alphaChecking: 'Checking both installer channels…',
+      alphaCurrent: 'No newer alpha or rc installer is published.',
+      alphaAvailable: 'Alpha/RC {version} is available from {source}.',
+      alphaSourceOfficial: 'the official channel',
+      alphaSourceGithub: 'your GitHub releases',
+      alphaSourceUnknown: 'a published channel',
+      alphaDisabled: 'Pre-release monitoring is off.',
+      alphaCheck: 'Check alpha/rc',
+      alphaDownload: 'Download {version}',
+      alphaRetry: 'Retry download',
       alphaDeleteInstaller: 'Delete the downloaded installer after install',
       alphaCheckedAt: 'Last checked {at}',
-      alphaLatest: 'Upstream tag {tag}',
-      alphaConfirmTitle: 'Build alpha {version}?',
-      alphaConfirmBody: 'Installed: {current}. The plugin clones {tag} into {path}, registers it as a workspace, and opens a new session with the build prompt. The session follows the repository\'s own instructions to set up the toolchain, package and sign the installer. You install it manually afterwards.',
-      alphaStart: 'Clone and open session',
-      alphaNoPath: 'Set the source directory first.',
-      alphaSessionError: 'Could not open the build session automatically. Open the workspace manually and paste the prompt.',
+      alphaLatest: 'Installer {version}',
+      alphaDownloading: 'Downloading {percent}',
+      alphaVerifying: 'Verifying the installer…',
+      alphaArmed: 'Verified. Quit the app from the tray to install.',
+      alphaArmedTitle: 'Quit to finish the install',
+      alphaArmedBody: 'The installer is verified and waiting. Right-click the DeepSeek Harness tray icon and choose Quit. Closing the window leaves the app running, so it cannot be replaced. Installation continues after you quit and the app reopens. If you do not quit within 30 minutes, this install is cancelled.',
+      alphaWorkingBody: 'Keep the app open while the installer downloads. Installation starts only after you quit from the tray.',
+      alphaConfirmTitle: 'Download {version}?',
+      alphaConfirmBodyOfficial: 'Installed: {current}. This installer comes from the official channel; its Authenticode signature must name DeepSeek before it can run. Installation starts only after you quit the app.',
+      alphaConfirmBodyGithub: 'Installed: {current}. This is your unsigned GitHub build, so Authenticode is unavailable; the size and the SHA-256 published on the release page are checked instead. Installation starts only after you quit the app.',
+      alphaConfirmBodyUnknown: 'Installed: {current}. Both channels will be checked again before downloading. Official files require a DeepSeek signature; your unsigned GitHub builds are checked by size and the published SHA-256. Installation starts only after you quit the app.',
+      alphaUnsigned: 'Unsigned build from GitHub; checked against the published SHA-256 when available.',
+      alphaNetwork: 'Could not reach the installer channels.',
       alphaGit: 'git is not available on PATH.',
-      alphaPathError: 'The source directory is not usable. Choose an empty folder or the existing deepseek-harness checkout.',
-      alphaClone: 'Cloning the upstream repository failed.',
-      alphaSync: 'Updating the source checkout failed.',
-      alphaCleanup: 'Removing the source checkout failed.',
-      alphaError: 'The alpha check failed.',
-      alphaSkipped: 'Version {version} was skipped. You can still build it.',
+      alphaUnavailable: 'This version no longer has an installer.',
+      alphaError: 'The pre-release check failed.',
+      alphaSkipped: 'Version {version} was skipped. You can still download it.',
     }
     const ZH = {
       title: '检查更新',
@@ -201,50 +189,38 @@ window.__ModuleLoader__.load({
       errorBusy: '这个更新已经变化，请重新检查。',
       errorConfig: '没能保存这个设置。',
       errorGeneric: '检查更新失败。',
-      alphaTitle: 'Alpha 版本监测',
-      alphaDescription: '读取上游 GitHub 标签，把最新的 alpha 源码克隆到指定目录，然后新建会话并填入构建提示词。工具链、打包和签名由该会话按仓库说明完成；插件只准备源码。',
-      alphaEnable: '开启 Alpha 监测',
-      alphaChecking: '正在读取上游标签…',
-      alphaCurrent: '当前安装的版本已经是最新 alpha 标签。',
-      alphaAvailable: '上游 alpha {version} 更新。',
-      alphaCloning: '正在准备源码（{step}）…',
-      alphaStepClone: '克隆',
-      alphaStepFetch: '拉取标签',
-      alphaStepCheckout: '检出标签',
-      alphaStepSubmodules: '更新子模块',
-      alphaReady: '源码已就绪，正在新建会话并填入构建提示词…',
-      alphaHanded: '构建提示词已填入新会话。请在该会话里完成构建，然后安装它给出的安装包。',
-      alphaDisabled: 'Alpha 监测未开启。',
-      alphaPath: '源码目录',
-      alphaPathPlaceholder: 'deepseek-harness 检出的绝对路径',
-      alphaChoose: '选择文件夹',
-      alphaKeepSource: '安装后保留源码（后续更新直接用 git 拉取）',
-      alphaDeleteHint: '不保留时，安装版本与源码一致后会用 git 清理并删除该源码目录。',
-      alphaCheck: '检查 alpha 标签',
-      alphaUpdate: '构建 alpha {version}',
-      alphaAdvanced: '工具链与签名设置',
-      alphaAdvancedHide: '收起工具链与签名设置',
-      alphaNodePath: 'Node 可执行文件',
-      alphaRegistry: 'npm registry',
-      alphaCertificate: '证书文件',
-      alphaSignTool: 'signtool',
-      alphaKeyContainer: '证书容器',
-      alphaSignatureCacheDir: '签名缓存目录',
+      alphaTitle: 'Alpha / RC 安装包',
+      alphaDescription: '读取 alpha 和 rc 标签，直接从官方 bin 目录或你的 GitHub Releases 下载安装包。同一版本两边都有时走官方；只比较版本号，-unsigned 等构建后缀不影响判断。',
+      alphaEnable: '开启预发布监测',
+      alphaChecking: '正在检查两个安装包渠道…',
+      alphaCurrent: '没有更新的 alpha 或 rc 安装包。',
+      alphaAvailable: '发现 {source} 的 Alpha/RC {version}。',
+      alphaSourceOfficial: '官方渠道',
+      alphaSourceGithub: '你的 GitHub Releases',
+      alphaSourceUnknown: '已发布渠道',
+      alphaDisabled: '预发布监测未开启。',
+      alphaCheck: '检查 alpha/rc',
+      alphaDownload: '下载 {version}',
+      alphaRetry: '重新下载',
       alphaDeleteInstaller: '安装完成后删除已下载的安装包',
       alphaCheckedAt: '上次检查 {at}',
-      alphaLatest: '上游标签 {tag}',
-      alphaConfirmTitle: '构建 alpha {version}？',
-      alphaConfirmBody: '当前安装的是 {current}。插件会把 {tag} 克隆到 {path}，登记为工作区，并新建会话填入构建提示词。工具链配置、打包和签名由该会话按仓库说明完成，安装包需要你之后手动安装。',
-      alphaStart: '克隆并新建会话',
-      alphaNoPath: '请先设置源码目录。',
-      alphaSessionError: '无法自动打开构建会话，请手动打开工作区并粘贴提示词。',
+      alphaLatest: '安装包 {version}',
+      alphaDownloading: '正在下载 {percent}',
+      alphaVerifying: '正在校验安装包…',
+      alphaArmed: '已校验。请从托盘退出应用以安装。',
+      alphaArmedTitle: '退出后完成安装',
+      alphaArmedBody: '安装包已校验，正在等待。请右键托盘中的 DeepSeek Harness，选择「退出」。只关窗口的话应用仍在运行，安装程序无法替换它。退出之后会继续安装并重新打开应用。如果 30 分钟内没有退出，这次安装会取消。',
+      alphaWorkingBody: '下载期间请保持应用打开。只有从托盘退出后才会开始安装。',
+      alphaConfirmTitle: '下载 {version}？',
+      alphaConfirmBodyOfficial: '当前安装的是 {current}。这个安装包来自官方渠道，必须带有 DeepSeek 的 Authenticode 签名才会运行。只有在你退出应用之后才会开始安装。',
+      alphaConfirmBodyGithub: '当前安装的是 {current}。这是你自己打包的未签名 GitHub 构建，无法校验 Authenticode，因此改为核对文件大小和 Release 页公布的 SHA-256。只有在你退出应用之后才会开始安装。',
+      alphaConfirmBodyUnknown: '当前安装的是 {current}。下载前会重新检查两个渠道：官方包要求 DeepSeek 签名，未签名的 GitHub 构建会核对文件大小和公布的 SHA-256。只有在你退出应用之后才会开始安装。',
+      alphaUnsigned: '来自 GitHub 的未签名构建；有公布值时会核对 SHA-256。',
+      alphaNetwork: '连接安装包渠道失败。',
       alphaGit: 'PATH 里找不到 git。',
-      alphaPathError: '源码目录不可用。请选择空文件夹或已有的 deepseek-harness 检出。',
-      alphaClone: '克隆上游仓库失败。',
-      alphaSync: '更新源码失败。',
-      alphaCleanup: '清理源码目录失败。',
-      alphaError: 'alpha 检查失败。',
-      alphaSkipped: '已跳过 {version}，仍可以构建。',
+      alphaUnavailable: '这个版本已经没有可下载的安装包。',
+      alphaError: '预发布检查失败。',
+      alphaSkipped: '已跳过 {version}，仍可以下载。',
     }
     const JA = {
       title: '更新を確認',
@@ -516,7 +492,7 @@ window.__ModuleLoader__.load({
 `
 
     return {
-      inject: ['slots', 'locale', 'remote', 'uiWorkspace'],
+      inject: ['slots', 'locale', 'remote'],
       apply(ctx) {
         const disposeLocale = ctx.locale.register(PACKAGE, {
           zh: ZH, en: EN, ja: JA, de: DE, es: ES, fr: FR, pt: PT, ru: RU,
@@ -752,36 +728,40 @@ window.__ModuleLoader__.load({
         function alphaFacts(alpha) {
           return {
             version: alpha?.latest?.version ?? '',
-            tag: alpha?.latest?.tag ?? alpha?.latest?.version ?? '',
             current: alpha?.currentVersion ?? '',
-            path: alpha?.path ?? '',
+            source: alpha?.latest?.source === 'official'
+              ? t('alphaSourceOfficial')
+              : alpha?.latest?.source === 'github' ? t('alphaSourceGithub') : t('alphaSourceUnknown'),
             at: formatWhen(alpha?.checkedAt),
           }
         }
 
         function alphaErrorText(error) {
           const key = {
-            remote: 'errorRemote', git: 'alphaGit', path: 'alphaPathError', clone: 'alphaClone',
-            sync: 'alphaSync', cleanup: 'alphaCleanup', alpha: 'alphaError', busy: 'errorBusy',
-            config: 'errorConfig',
-          }[error?.code] ?? 'errorGeneric'
+            remote: 'errorRemote', feed: 'alphaNetwork', download: 'errorDownload',
+            hash: 'errorHash', signature: 'errorSignature', install: 'errorInstall',
+            busy: 'errorBusy', config: 'errorConfig', git: 'alphaGit',
+            alpha: 'alphaError',
+          }[error?.code] ?? 'alphaError'
           return t(key)
         }
 
         function alphaStatus(alpha) {
           if (!alpha) return null
+          if (alpha.enabled !== true && alpha.phase !== 'armed' && alpha.phase !== 'downloading' && alpha.phase !== 'verifying') {
+            return { text: t('alphaDisabled'), tone: 'duc-meta' }
+          }
           switch (alpha.phase) {
             case 'checking': return { text: t('alphaChecking'), tone: 'duc-status' }
-            case 'cloning': {
-              const step = {
-                clone: 'alphaStepClone', fetch: 'alphaStepFetch', checkout: 'alphaStepCheckout', submodules: 'alphaStepSubmodules',
-              }[alpha.progress?.step]
-              return { text: t('alphaCloning', { step: step ? t(step) : '…' }), tone: 'duc-status' }
+            case 'downloading': {
+              const percent = typeof alpha.progress?.percent === 'number' ? `${alpha.progress.percent}%` : '…'
+              return { text: t('alphaDownloading', { percent }), tone: 'duc-status' }
             }
-            case 'ready': return { text: t('alphaReady'), tone: 'duc-warn' }
-            case 'handed': return { text: t('alphaHanded'), tone: 'duc-warn' }
+            case 'verifying': return { text: t('alphaVerifying'), tone: 'duc-status' }
+            case 'armed': return { text: t('alphaArmed'), tone: 'duc-warn' }
             case 'current': return { text: t('alphaCurrent'), tone: 'duc-ok' }
             case 'available': {
+              if (alpha.error) return { text: alphaErrorText(alpha.error), tone: 'duc-error' }
               const facts = alphaFacts(alpha)
               const skipped = alpha.dismissedVersion === alpha.latest?.version
               return { text: skipped ? `${t('alphaAvailable', facts)} ${t('alphaSkipped', facts)}` : t('alphaAvailable', facts), tone: 'duc-status' }
@@ -794,27 +774,10 @@ window.__ModuleLoader__.load({
         function AlphaRow() {
           const snap = useSyncExternalStore(store.subscribe, store.get)
           const alpha = snap.alpha
-          const [pathDraft, setPathDraft] = useState('')
-          const [advancedOpen, setAdvancedOpen] = useState(false)
-          const [draft, setDraft] = useState({})
-          const advancedFields = [
-            ['nodePath', 'alphaNodePath'],
-            ['registry', 'alphaRegistry'],
-            ['certificateFile', 'alphaCertificate'],
-            ['signTool', 'alphaSignTool'],
-            ['keyContainer', 'alphaKeyContainer'],
-            ['signatureCacheDir', 'alphaSignatureCacheDir'],
-          ]
-          const advancedSignature = advancedFields.map(([key]) => String(alpha?.advanced?.[key] ?? '')).join('\u0000')
-          useEffect(() => {
-            if (alpha?.path !== undefined) setPathDraft(alpha.path)
-          }, [alpha?.path])
-          useEffect(() => {
-            if (alpha?.advanced !== undefined) setDraft({ ...alpha.advanced })
-          }, [advancedSignature])
           if (!alpha || alpha.applicable !== true) return null
-          const busy = alpha.phase === 'checking' || alpha.phase === 'cloning'
-          const newer = alpha.enabled === true && alpha.phase === 'available'
+          const busy = alpha.phase === 'checking' || alpha.phase === 'downloading' || alpha.phase === 'verifying'
+          const newer = alpha.enabled === true && alpha.phase !== 'current' && alpha.phase !== 'armed'
+            && typeof alpha.latest?.version === 'string'
           const state = alphaStatus(alpha)
           const save = (patch) => {
             void endpoint('alphaConfig', patch).then((next) => {
@@ -824,28 +787,9 @@ window.__ModuleLoader__.load({
               store.set({ ...current, alpha: { ...(current.alpha ?? {}), error: { code: 'remote', detail: describe(error) } } })
             })
           }
-          const commitPath = () => {
-            const value = pathDraft.trim()
-            if (value === (alpha.path ?? '')) return
-            save({ path: value })
-          }
-          const choose = () => {
-            const ui = ctx.get('uiWorkspace')
-            if (!ui || typeof ui.pickDirectory !== 'function') return
-            void ui.pickDirectory().then((directory) => {
-              if (typeof directory !== 'string' || directory === '') return
-              setPathDraft(directory)
-              if (directory !== (alpha.path ?? '')) save({ path: directory })
-            }).catch(() => {})
-          }
-          const commitAdvanced = (key) => {
-            const value = String(draft[key] ?? '').trim()
-            if (value === (alpha.advanced?.[key] ?? '')) return
-            save({ [key]: value })
-          }
           const meta = [
             alpha.checkedAt ? t('alphaCheckedAt', { at: formatWhen(alpha.checkedAt) }) : '',
-            alpha.latest?.tag ? t('alphaLatest', { tag: alpha.latest.tag }) : '',
+            alpha.latest?.version || alpha.handoff?.version ? t('alphaLatest', { version: alpha.latest?.version || alpha.handoff?.version }) : '',
           ].filter(Boolean).join(' · ')
           return h('div', { className: 'duc-alpha', role: 'group', 'aria-label': t('alphaTitle') },
             h('style', null, CSS),
@@ -860,7 +804,7 @@ window.__ModuleLoader__.load({
                   h('input', {
                     type: 'checkbox',
                     checked: alpha.enabled === true,
-                    disabled: alpha.phase === 'cloning',
+                    disabled: busy,
                     onChange: (event) => save({ enabled: event.target.checked }),
                   }),
                   t('alphaEnable')),
@@ -875,121 +819,110 @@ window.__ModuleLoader__.load({
                     })
                   },
                 }, alpha.phase === 'checking' ? t('alphaChecking') : t('alphaCheck')),
-                newer && alpha.latest?.version ? h('button', {
+                newer ? h('button', {
                   type: 'button', className: 'duc-button duc-button-primary', disabled: busy,
                   onClick: () => {
                     void endpoint('alphaAsk', {}).then((next) => {
                       if (next && typeof next === 'object') store.set(next)
                     }).catch(() => {})
                   },
-                }, t('alphaUpdate', { version: alpha.latest.version })) : null)),
-            h('div', { className: 'duc-field' },
-              h('span', { className: 'duc-label' }, t('alphaPath')),
-              h('input', {
-                type: 'text', className: 'duc-input', value: pathDraft,
-                placeholder: t('alphaPathPlaceholder'),
-                spellCheck: false,
-                onChange: (event) => setPathDraft(event.target.value),
-                onBlur: commitPath,
-                onKeyDown: (event) => {
-                  if (event.key === 'Enter') event.currentTarget.blur()
-                },
-              }),
-              h('button', { type: 'button', className: 'duc-button', onClick: choose }, t('alphaChoose'))),
+                }, alpha.phase === 'error' ? t('alphaRetry') : t('alphaDownload', { version: alpha.latest.version })) : null)),
             h('label', { className: 'duc-check' },
               h('input', {
                 type: 'checkbox',
-                checked: alpha.keepSource === true,
-                onChange: (event) => save({ keepSource: event.target.checked }),
+                checked: alpha.advanced?.deleteInstaller === true,
+                onChange: (event) => save({ deleteInstaller: event.target.checked }),
               }),
-              t('alphaKeepSource')),
-            alpha.keepSource !== true && alpha.path !== '' ? h('div', { className: 'duc-meta' }, t('alphaDeleteHint')) : null,
-            alpha.enabled === true && alpha.path === '' ? h('div', { className: 'duc-warn' }, t('alphaNoPath')) : null,
-            h('button', {
-              type: 'button', className: 'duc-link',
-              onClick: () => setAdvancedOpen((open) => !open),
-            }, t(advancedOpen ? 'alphaAdvancedHide' : 'alphaAdvanced')),
-            advancedOpen ? h('div', { className: 'duc-advanced' },
-              advancedFields.map(([key, labelKey]) => h('div', { className: 'duc-field', key },
-                h('span', { className: 'duc-label' }, t(labelKey)),
-                h('input', {
-                  type: 'text', className: 'duc-input', value: draft[key] ?? '',
-                  spellCheck: false,
-                  onChange: (event) => setDraft((current) => ({ ...current, [key]: event.target.value })),
-                  onBlur: () => commitAdvanced(key),
-                  onKeyDown: (event) => {
-                    if (event.key === 'Enter') event.currentTarget.blur()
-                  },
-                }))),
-              h('label', { className: 'duc-check' },
-                h('input', {
-                  type: 'checkbox',
-                  checked: alpha.advanced?.deleteInstaller === true,
-                  onChange: (event) => save({ deleteInstaller: event.target.checked }),
-                }),
-                t('alphaDeleteInstaller'))
-            ) : null)
+              t('alphaDeleteInstaller')))
         }
 
         function AlphaPrompt() {
           const snap = useSyncExternalStore(store.subscribe, store.get)
           const alpha = snap.alpha
+          const [armHidden, setArmHidden] = useState(false)
           const primary = useRef(null)
           const confirming = alpha?.applicable === true && alpha.enabled === true
             && alpha.prompt === true && alpha.phase === 'available' && typeof alpha.latest?.version === 'string'
-          const actionable = confirming && alpha.path !== ''
+          const working = alpha?.phase === 'downloading' || alpha?.phase === 'verifying'
+          const armed = alpha?.applicable === true && alpha.phase === 'armed'
+            && alpha.handoff !== null && typeof alpha.handoff === 'object' && armHidden !== true
+          const open = alpha?.applicable === true && (confirming || working || armed)
           useEffect(() => {
-            if (!confirming) return undefined
+            if (alpha?.phase !== 'armed') setArmHidden(false)
+          }, [alpha?.phase])
+          useEffect(() => {
+            if (!open) return undefined
             primary.current?.focus()
             const onKey = (event) => {
-              if (event.key !== 'Escape') return
+              if (event.key !== 'Escape' || working) return
               event.preventDefault()
+              if (armed) {
+                setArmHidden(true)
+                return
+              }
               void endpoint('alphaLater', {}).then((next) => {
                 if (next && typeof next === 'object') store.set(next)
               }).catch(() => {})
             }
             window.addEventListener('keydown', onKey)
             return () => window.removeEventListener('keydown', onKey)
-          }, [confirming])
-          if (!confirming) return null
+          }, [open, armed, working])
+          if (!open) return null
           const facts = alphaFacts(alpha)
+          const title = armed
+            ? t('alphaArmedTitle')
+            : working
+              ? (alpha.phase === 'verifying' ? t('alphaVerifying') : t('alphaDownloading', {
+                  percent: typeof alpha.progress?.percent === 'number' ? `${alpha.progress.percent}%` : '…',
+                }))
+              : t('alphaConfirmTitle', facts)
+          const body = armed
+            ? t('alphaArmedBody')
+            : working
+              ? t('alphaWorkingBody')
+              : t(alpha.latest?.source === 'github'
+                ? 'alphaConfirmBodyGithub'
+                : alpha.latest?.source === 'official' ? 'alphaConfirmBodyOfficial' : 'alphaConfirmBodyUnknown', facts)
           return h('div', { className: 'duc-card', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'duc-alpha-title' },
             h('style', null, CSS),
-            h('h2', { className: 'duc-card-title', id: 'duc-alpha-title' }, t('alphaConfirmTitle', facts)),
-            h('p', { className: 'duc-card-body' }, t('alphaConfirmBody', facts)),
-            alpha.error ? h('p', { className: 'duc-error', role: 'alert' }, alphaErrorText(alpha.error)) : null,
+            h('h2', { className: 'duc-card-title', id: 'duc-alpha-title' }, title),
+            h('p', { className: 'duc-card-body' }, body),
+            !working && alpha.latest?.source === 'github' && !armed
+              ? h('p', { className: 'duc-meta' }, t('alphaUnsigned'))
+              : null,
+            confirming && alpha.error ? h('p', { className: 'duc-error', role: 'alert' }, alphaErrorText(alpha.error)) : null,
             h('div', { className: 'duc-card-actions' },
-              h('button', {
+              armed ? h('button', {
+                type: 'button', className: 'duc-button duc-button-primary', ref: primary,
+                onClick: () => setArmHidden(true),
+              }, t('ack')) : null,
+              confirming ? h('button', {
                 type: 'button', className: 'duc-button',
                 onClick: () => {
                   void endpoint('alphaLater', {}).then((next) => {
                     if (next && typeof next === 'object') store.set(next)
                   }).catch(() => {})
                 },
-              }, t('later')),
-              h('button', {
+              }, t('later')) : null,
+              confirming ? h('button', {
                 type: 'button', className: 'duc-button',
                 onClick: () => {
                   void endpoint('alphaDismiss', { version: alpha.latest.version }).then((next) => {
                     if (next && typeof next === 'object') store.set(next)
                   }).catch(() => {})
                 },
-              }, t('skip')),
-              h('button', {
-                type: 'button', className: 'duc-button duc-button-primary', ref: primary, disabled: !actionable,
+              }, t('skip')) : null,
+              confirming ? h('button', {
+                type: 'button', className: 'duc-button duc-button-primary', ref: primary,
                 onClick: () => {
-                  if (!actionable) return
-                  void endpoint('alphaLater', {}).then((next) => {
-                    if (next && typeof next === 'object') store.set(next)
-                  }).catch(() => {})
-                  void endpoint('alphaStart', { version: alpha.latest.version }).then((next) => {
+                  void endpoint('alphaDownload', { version: alpha.latest.version }).then((next) => {
                     if (next && typeof next === 'object') store.set(next)
                   }).catch((error) => {
                     const current = store.get()
-                    store.set({ ...current, alpha: { ...(current.alpha ?? {}), phase: 'error', error: { code: 'remote', detail: describe(error) } } })
+                    store.set({ ...current, alpha: { ...(current.alpha ?? {}), phase: 'error', prompt: false, error: { code: 'remote', detail: describe(error) } } })
                   })
                 },
-              }, t('alphaStart'))))
+              }, t('alphaDownload', { version: alpha.latest.version })) : null))
         }
 
         ctx.effect(() => disposeLocale, 'dsh-update-checker: locale')
@@ -999,9 +932,12 @@ window.__ModuleLoader__.load({
           const tick = () => {
             void refresh().finally(() => {
               if (stopped) return
-              const phase = store.get().phase
-              const delay = phase === 'downloading' || phase === 'verifying' ? 400 : 5000
-              timer = setTimeout(tick, delay)
+              const current = store.get()
+              const phase = current.phase
+              const alphaPhase = current.alpha?.phase
+              const active = phase === 'downloading' || phase === 'verifying'
+                || alphaPhase === 'downloading' || alphaPhase === 'verifying'
+              timer = setTimeout(tick, active ? 400 : 5000)
             })
           }
           timer = setTimeout(tick, 600)
@@ -1010,73 +946,6 @@ window.__ModuleLoader__.load({
             clearTimeout(timer)
           }
         }, 'dsh-update-checker: poll upstream status')
-
-        let handoffToken = null
-        let handoffBusy = false
-        let handoffTimer = null
-        let handoffDisposed = false
-        function openBuildSession() {
-          if (handoffDisposed) return
-          const snap = store.get()
-          const alpha = snap.alpha
-          if (!alpha || alpha.phase !== 'ready') return
-          if (typeof alpha.workspaceId !== 'string' || typeof alpha.promptText !== 'string' || handoffBusy) return
-          const token = `${alpha.handoff?.version ?? ''}#${alpha.handoff?.at ?? ''}`
-          if (handoffToken === token) return
-          const workspace = ctx.get('uiWorkspace')
-          if (!workspace || typeof workspace.startSession !== 'function') {
-            handoffToken = token
-            console.warn('dsh-update-checker: uiWorkspace.startSession is unavailable')
-            return
-          }
-          handoffBusy = true
-          const options = { prompt: alpha.promptText, whenDraftExists: 'replace' }
-          const start = () => {
-            try {
-              workspace.startSession(alpha.workspaceId, options)
-            } catch (error) {
-              handoffBusy = false
-              handoffToken = token
-              console.warn('dsh-update-checker: could not start the build session:', describe(error))
-              return
-            }
-            handoffToken = token
-            handoffTimer = setTimeout(() => {
-              void endpoint('alphaConsume', { version: alpha.handoff?.version }).then((next) => {
-                if (next && typeof next === 'object') store.set(next)
-              }).catch(() => {}).finally(() => {
-                handoffBusy = false
-              })
-            }, 1500)
-          }
-          const attempt = (remaining) => {
-            if (handoffDisposed) return
-            if (typeof workspace.connectWorkspace !== 'function') {
-              start()
-              return
-            }
-            Promise.resolve(workspace.connectWorkspace(alpha.workspaceId))
-              .then(() => start())
-              .catch((error) => {
-                if (remaining > 0) {
-                  handoffTimer = setTimeout(() => attempt(remaining - 1), 900)
-                  return
-                }
-                handoffBusy = false
-                handoffToken = token
-                console.warn('dsh-update-checker: could not reach the new workspace:', describe(error))
-              })
-          }
-          attempt(4)
-        }
-        ctx.effect(() => {
-          const unsubscribe = store.subscribe(openBuildSession)
-          return () => {
-            handoffDisposed = true
-            if (handoffTimer !== null) clearTimeout(handoffTimer)
-            unsubscribe()
-          }
-        }, 'dsh-update-checker: alpha handoff')
 
         ctx.effect(() => {
           const stops = [
