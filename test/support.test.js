@@ -50,6 +50,7 @@ test('renderReport names the channel, versions, and pre-release state', () => {
       enabled: true,
       phase: 'available',
       latest: { version: '0.2.3-alpha.4', source: 'github' },
+      advanced: { proxyMode: 'custom', proxyUrl: 'http://127.0.0.1:7890' },
     },
   })
   assert.match(report, /channel: nightly/)
@@ -57,6 +58,7 @@ test('renderReport names the channel, versions, and pre-release state', () => {
   assert.match(report, /upstream: 0\.2\.3/)
   assert.match(report, /stagingPercentage: 10/)
   assert.match(report, /pre-release monitoring: on/)
+  assert.match(report, /download proxy: custom \(http:\/\/127\.0\.0\.1:7890\)/)
   assert.match(report, /0\.2\.3-alpha\.4 \(github\)/)
   assert.match(report, /cannot download or install/)
 })

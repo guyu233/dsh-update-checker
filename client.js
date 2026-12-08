@@ -132,6 +132,12 @@ window.__ModuleLoader__.load({
       alphaDownload: 'Download {version}',
       alphaRetry: 'Retry download',
       alphaDeleteInstaller: 'Delete the downloaded installer after install',
+      alphaProxy: 'Download proxy',
+      alphaProxySystem: 'System proxy',
+      alphaProxyCustom: 'Custom proxy',
+      alphaProxyAddress: 'Proxy address',
+      alphaProxyPlaceholder: 'http://127.0.0.1:7890',
+      alphaProxyHint: 'Used for update feeds, the GitHub release page, installer downloads, and git tag discovery. Supports http://, https://, socks4:// and socks5://; credentials are not stored.',
       alphaCheckedAt: 'Last checked {at}',
       alphaLatest: 'Installer {version}',
       alphaDownloading: 'Downloading {percent}',
@@ -146,6 +152,7 @@ window.__ModuleLoader__.load({
       alphaConfirmBodyUnknown: 'Installed: {current}. Both channels will be checked again before downloading. Official files require a DeepSeek signature; your unsigned GitHub builds are checked by size and the published SHA-256. Installation starts only after you quit the app.',
       alphaUnsigned: 'Unsigned build from GitHub; checked against the published SHA-256 when available.',
       alphaNetwork: 'Could not reach the installer channels.',
+      errorProxy: 'The download proxy is invalid, empty, or unreachable. Check Download proxy.',
       alphaGit: 'git is not available on PATH.',
       alphaUnavailable: 'This version no longer has an installer.',
       alphaError: 'The pre-release check failed.',
@@ -203,6 +210,12 @@ window.__ModuleLoader__.load({
       alphaDownload: '下载 {version}',
       alphaRetry: '重新下载',
       alphaDeleteInstaller: '安装完成后删除已下载的安装包',
+      alphaProxy: '下载代理',
+      alphaProxySystem: '系统代理',
+      alphaProxyCustom: '自定义代理',
+      alphaProxyAddress: '代理地址',
+      alphaProxyPlaceholder: 'http://127.0.0.1:7890',
+      alphaProxyHint: '用于更新源、GitHub Release 页面、安装包下载和 git 标签查询。支持 http://、https://、socks4:// 和 socks5://，不保存账号密码。',
       alphaCheckedAt: '上次检查 {at}',
       alphaLatest: '安装包 {version}',
       alphaDownloading: '正在下载 {percent}',
@@ -217,6 +230,7 @@ window.__ModuleLoader__.load({
       alphaConfirmBodyUnknown: '当前安装的是 {current}。下载前会重新检查两个渠道：官方包要求 DeepSeek 签名，未签名的 GitHub 构建会核对文件大小和公布的 SHA-256。只有在你退出应用之后才会开始安装。',
       alphaUnsigned: '来自 GitHub 的未签名构建；有公布值时会核对 SHA-256。',
       alphaNetwork: '连接安装包渠道失败。',
+      errorProxy: '下载代理无效、为空或连接不上，请检查「下载代理」设置。',
       alphaGit: 'PATH 里找不到 git。',
       alphaUnavailable: '这个版本已经没有可下载的安装包。',
       alphaError: '预发布检查失败。',
@@ -488,6 +502,7 @@ window.__ModuleLoader__.load({
 .duc-check input{accent-color:var(--dsw-alias-brand-primary);}
 .duc-link{align-self:flex-start;padding:0;border:none;background:none;color:var(--dsw-alias-brand-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;}
 .duc-advanced{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);}
+.duc-advanced .duc-select{height:32px;padding:0 10px;font-size:13px;}
 @media (max-width:767px){.duc-row,.duc-alpha-head{align-items:flex-start;flex-wrap:wrap;}.duc-text,.duc-alpha-text{padding-right:0;}.duc-controls{width:100%;justify-content:flex-start;}.duc-label{min-width:0;}}
 `
 
@@ -741,13 +756,17 @@ window.__ModuleLoader__.load({
             remote: 'errorRemote', feed: 'alphaNetwork', download: 'errorDownload',
             hash: 'errorHash', signature: 'errorSignature', install: 'errorInstall',
             busy: 'errorBusy', config: 'errorConfig', git: 'alphaGit',
-            alpha: 'alphaError',
+            proxy: 'errorProxy', alpha: 'alphaError',
           }[error?.code] ?? 'alphaError'
           return t(key)
         }
 
         function alphaStatus(alpha) {
           if (!alpha) return null
+          if (alpha.error && alpha.phase !== 'error' && alpha.phase !== 'checking'
+            && alpha.phase !== 'downloading' && alpha.phase !== 'verifying' && alpha.phase !== 'armed') {
+            return { text: alphaErrorText(alpha.error), tone: 'duc-error' }
+          }
           if (alpha.enabled !== true && alpha.phase !== 'armed' && alpha.phase !== 'downloading' && alpha.phase !== 'verifying') {
             return { text: t('alphaDisabled'), tone: 'duc-meta' }
           }
@@ -761,7 +780,6 @@ window.__ModuleLoader__.load({
             case 'armed': return { text: t('alphaArmed'), tone: 'duc-warn' }
             case 'current': return { text: t('alphaCurrent'), tone: 'duc-ok' }
             case 'available': {
-              if (alpha.error) return { text: alphaErrorText(alpha.error), tone: 'duc-error' }
               const facts = alphaFacts(alpha)
               const skipped = alpha.dismissedVersion === alpha.latest?.version
               return { text: skipped ? `${t('alphaAvailable', facts)} ${t('alphaSkipped', facts)}` : t('alphaAvailable', facts), tone: 'duc-status' }
@@ -827,13 +845,48 @@ window.__ModuleLoader__.load({
                     }).catch(() => {})
                   },
                 }, alpha.phase === 'error' ? t('alphaRetry') : t('alphaDownload', { version: alpha.latest.version })) : null)),
-            h('label', { className: 'duc-check' },
-              h('input', {
-                type: 'checkbox',
-                checked: alpha.advanced?.deleteInstaller === true,
-                onChange: (event) => save({ deleteInstaller: event.target.checked }),
-              }),
-              t('alphaDeleteInstaller')))
+            h('div', { className: 'duc-advanced' },
+              h('label', { className: 'duc-check' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: alpha.advanced?.deleteInstaller === true,
+                  onChange: (event) => save({ deleteInstaller: event.target.checked }),
+                }),
+                t('alphaDeleteInstaller')),
+              h('div', { className: 'duc-field' },
+                h('span', { className: 'duc-label' }, t('alphaProxy')),
+                h('select', {
+                  className: 'duc-select',
+                  'aria-label': t('alphaProxy'),
+                  value: alpha.advanced?.proxyMode === 'custom' ? 'custom' : 'system',
+                  onChange: (event) => save({ proxyMode: event.target.value }),
+                },
+                h('option', { value: 'system' }, t('alphaProxySystem')),
+                h('option', { value: 'custom' }, t('alphaProxyCustom')))),
+              alpha.advanced?.proxyMode === 'custom'
+                ? h('div', { className: 'duc-field' },
+                  h('span', { className: 'duc-label' }, t('alphaProxyAddress')),
+                  h('input', {
+                    key: `proxy-${alpha.advanced?.proxyUrl ?? ''}`,
+                    className: 'duc-input',
+                    type: 'text',
+                    spellCheck: false,
+                    defaultValue: alpha.advanced?.proxyUrl ?? '',
+                    placeholder: t('alphaProxyPlaceholder'),
+                    'aria-label': t('alphaProxyAddress'),
+                    onBlur: (event) => {
+                      const value = event.target.value
+                      if (value.trim() !== (alpha.advanced?.proxyUrl ?? '')) save({ proxyUrl: value })
+                    },
+                    onKeyDown: (event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        event.currentTarget.blur()
+                      }
+                    },
+                  }))
+                : null,
+              h('div', { className: 'duc-meta' }, t('alphaProxyHint'))))
         }
 
         function AlphaPrompt() {

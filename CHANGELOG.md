@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0 — 2026-12-08
+
+### Added
+
+- **Download proxy** under the pre-release controls: follow the Windows system proxy or enter one custom `http://`, `https://`, `socks4://`, or `socks5://` address.
+- The custom address, or the system proxy resolved for GitHub, is also passed to `git ls-remote` as `http.proxy` and `https.proxy`, so tag discovery uses the same route as the download.
+- Proxy address validation rejects credentials, paths, missing ports, and unsupported schemes before the value reaches a profile.
+
+### Changed
+
+- Plugin HTTP now uses a dedicated in-memory Electron session instead of the desktop default session, so the proxy choice does not affect the rest of DeepSeek Harness.
+- Switching the proxy closes pooled connections before the next request.
+- A custom proxy failure is surfaced as a `proxy` error instead of silently retrying over a direct Node connection.
+- `Config` gains a nested `proxy` object with `mode` (`system` or `custom`) and `url`.
+
+### Compatibility
+
+- Additive and non-breaking. Existing profiles without `proxy` default to `system`.
+- The plugin version is `0.4.0`.
+
 ## 0.3.0 — 2026-12-08
 
 ### Changed

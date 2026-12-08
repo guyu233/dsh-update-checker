@@ -20,6 +20,8 @@ index.js
 │   ├── lib/update.js     update flow
 │   │   ├── lib/installer.js
 │   │   │   ├── lib/http.js
+│   │   │   │   ├── lib/proxy.js
+│   │   │   │   └── lib/settings.js
 │   │   │   └── lib/feed.js
 │   │   └── lib/settings.js
 │   ├── lib/alpha-run.js  pre-release flow
@@ -70,6 +72,17 @@ The installer path never crosses the wire. The client sees only the version, siz
 
 No source tree is cloned, no workspace is registered, and no build session is opened on this path.
 
+## Download proxy
+
+`lib/proxy.js` owns the only accepted shapes: `system` or `custom`, and for custom a `scheme://host:port` address with no credentials. A missing scheme is normalized to `http://`; `http`, `https`, `socks4`, and `socks5` are accepted.
+
+`lib/http.js` creates one in-memory Electron session (`dsh-update-checker-network`) and calls `session.setProxy()` before the first request after a setting change:
+
+- `system` → `{ mode: 'system' }`, so Chromium follows the Windows configuration.
+- `custom` → `{ mode: 'fixed_servers', proxyRules: '<normalized address>' }`.
+
+The session is closed with `closeAllConnections()` after a switch, so pooled sockets from the old proxy are not reused. The plugin never touches `session.defaultSession`. When the Electron session is unavailable, a custom proxy fails with code `proxy` instead of falling back to a direct Node connection; `system` mode falls back to Node `fetch`, which cannot apply the Windows proxy. `git ls-remote` receives the custom address as `http.proxy` and `https.proxy`; in system mode `resolveProxy('https://github.com')` is converted to a git address, and a direct or failed resolution leaves git's own configuration alone.
+
 ## Endpoints
 
 `client.js` mounts one remote service and calls these methods:
@@ -85,13 +98,13 @@ No source tree is cloned, no workspace is registered, and no build session is op
 | `update` | Download, verify, and arm the installer for the confirmed version. |
 | `alphaStatus` | Snapshot; may start the automatic pre-release check and settle a finished install. |
 | `alphaCheck` | Tag and installer check; `{manual: true}` reopens a skipped version. |
-| `alphaConfig` | Save the monitoring switch and post-install cleanup choice. |
+| `alphaConfig` | Save the monitoring switch, post-install cleanup choice, and download proxy. |
 | `alphaDownload` | Download, verify, and arm the installer for the confirmed version. |
 | `alphaAsk` | Reopen the pre-release confirmation without downloading. |
 | `alphaLater` | Close the pre-release prompt. |
 | `alphaDismiss` | Stop offering a pre-release version. |
 
-Every method returns the same public snapshot shape. Errors are `{ code, detail }` with a code the client translates (`feed`, `parse`, `download`, `hash`, `signature`, `install`, `busy`, `config`, `git`, `alpha`).
+Every method returns the same public snapshot shape. Errors are `{ code, detail }` with a code the client translates (`feed`, `parse`, `download`, `hash`, `signature`, `install`, `busy`, `config`, `git`, `proxy`, `alpha`).
 
 ## Durable state
 
@@ -123,6 +136,7 @@ The installer, its partial file, and the waiter log live beside `state.json`.
 - The official channel wins when both channels carry the same version. Version comparison ignores build suffixes such as `-unsigned`.
 - Official installers require a valid DeepSeek Authenticode signature; unsigned GitHub builds require the published SHA-256 when available and always the expected size.
 - The two install hand-offs (`state.handoff` and `state.alpha.handoff`) are separate, so a pre-release install cannot overwrite a stable/nightly one.
+- A custom proxy is never bypassed silently: if the dedicated Electron session or the address is unusable, the request fails with code `proxy`.
 - The client half stays a single file; moving UI strings to `locale/*.json` would require a client build step.
 - `lib/typert.host.js` stays dependency-free; the loader imports it directly.
 
@@ -133,6 +147,7 @@ The installer, its partial file, and the waiter log live beside `state.json`.
 - `test/feed.test.js` — feed parsing, channel URLs, URL guards, release selection, version precedence.
 - `test/releases.test.js` — tag merging, prerelease filtering, installer-name version parsing, channel URLs, release-page asset/digest parsing.
 - `test/installer.test.js` — streaming download, progress, size and digest failures, partial-file cleanup.
+- `test/proxy.test.js` — proxy mode validation, address normalization and rejection, nested settings writes.
 - `test/support.test.js` — error mapping, time checks, digest comparison, tool report.
 - `test/load.test.js` — imports the real `index.js`, checks the export contract, calls `apply()` with a fake context, and exercises `status`, `check`, and a failing `setCadence` write.
 

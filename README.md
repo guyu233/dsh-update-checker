@@ -40,6 +40,15 @@ A confirmation card offers three paths:
 
 At most the newest eight versions newer than the installed build are probed, so a tag without a published installer does not stall the check. A dead install waiter clears the hand-off and offers the version again; a successful install clears it once the desktop reports the new version.
 
+## Download proxy
+
+The pre-release controls also carry a **Download proxy** setting:
+
+- **System proxy** (default): the plugin's dedicated Electron session follows the Windows proxy configuration, including PAC.
+- **Custom proxy**: one explicit address for every plugin request. Supported schemes are `http://`, `https://`, `socks4://`, and `socks5://`; a missing scheme means `http://`; the port is required; credentials are not stored.
+
+The address is used for update feeds, the GitHub release page, and installer downloads. In custom mode the same address is passed to `git ls-remote` as `http.proxy` and `https.proxy` for tag discovery. In system mode Chromium resolves the Windows proxy for GitHub and passes that address to git too; if resolution is direct or unavailable, git keeps its own configuration. The plugin uses its own in-memory Electron session, so this setting never changes the desktop's own proxy. A custom proxy that fails is reported as a proxy error instead of silently falling back to a direct connection; in a plain Node run without the Electron bridge, custom mode refuses to start.
+
 ## Agent tool
 
 `dsh_update_check` returns a text report: channel, installed version, feed version, cadence, phase, staging percentage, and the pre-release installer state. Two optional arguments:
@@ -64,14 +73,15 @@ It cannot download or install. Those actions stay in the settings UI, where the 
 | `lib/view.js` | Public snapshot for the client and the agent tool. |
 | `lib/service.js` | Typert dispatch endpoints consumed by `client.js`. |
 | `lib/tool.js` | Registration of `dsh_update_check`. |
-| `lib/settings.js` | Profile reads and writes for cadence, the pre-release switch, and installer cleanup. |
+| `lib/settings.js` | Profile reads and writes for cadence, the pre-release switch, installer cleanup, and the download proxy. |
 | `lib/state.js` | Durable `state.json` under the plugin data directory. |
 | `lib/desktop.js` | Installed version, selected channel, and feed URL from the packaged shell. |
 | `lib/paths.js` | Data directory and desktop shell paths. |
 | `lib/runtime.js` | Mutable state for this loaded copy of the plugin. |
 | `lib/constants.js` | Shared timeouts, byte limits, and the package name. |
 | `lib/errors.js` | One-line messages and the client error codes. |
-| `lib/http.js` | Electron `net.fetch` bridge (Chromium proxy support) with a Node `fetch` fallback. |
+| `lib/http.js` | Electron dedicated-session `fetch` bridge with system/custom proxy handling and a Node `fetch` fallback. |
+| `lib/proxy.js` | Pure proxy mode and address validation shared by settings, Electron, and git. |
 | `lib/report.js` | Text report for the agent tool. |
 | `lib/typert.host.js` | Build-time typert contract. It must not import bare packages. |
 | `locale/` | Plugin metadata translations (`en.json`, `zh.json`). |
@@ -112,7 +122,7 @@ Under `%LOCALAPPDATA%\dsh-update-checker`:
 - Stable/nightly installers and official alpha/rc installers require `Status: Valid` and a signer subject containing `DeepSeek`. It does not pin a certificate thumbprint or publisher name.
 - Your GitHub builds are unsigned. The plugin therefore checks the file size and, when the expanded-assets page is readable, the published SHA-256. It never treats an unsigned file as Authenticode-valid; the confirmation card says the build is unsigned.
 - `git ls-remote` runs with `GIT_TERMINAL_PROMPT=0` and a deadline, so a private or broken remote cannot hold the app open.
-- GitHub requests use Electron's Chromium network stack, which follows the Windows proxy configuration. If the bridge is unavailable, the plugin falls back to Node `fetch`; in that mode a proxy configured only in Windows may not be used.
+- GitHub requests use a dedicated Electron session with Chromium's network stack. The saved Download proxy setting selects the Windows system proxy or one explicit HTTP/HTTPS/SOCKS address; a custom proxy failure is not retried over a direct Node connection. If the Electron bridge is unavailable, Node `fetch` is used and cannot apply either proxy mode, so custom mode refuses to start.
 
 ## Known limitations
 

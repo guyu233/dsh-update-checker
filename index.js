@@ -80,6 +80,11 @@ export const Config = z.object({
   source: z.object({
     deleteInstaller: z.boolean().default(false).volatile(),
   }),
+  /** Download proxy: follow the Windows system proxy or use one explicit address. */
+  proxy: z.object({
+    mode: z.string().default('system').volatile(),
+    url: z.string().default('').volatile(),
+  }),
 })
 
 const UpdateDispatch = createUpdateDispatch(Service)
