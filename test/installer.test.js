@@ -5,7 +5,7 @@ import { access, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { downloadFile } from '../lib/installer.js'
+import { downloadFile, installDirectoryArgument } from '../lib/installer.js'
 
 /**
  * Serve one fixed body on an ephemeral local port.
@@ -32,6 +32,14 @@ async function serve(body, onRequest) {
     }),
   }
 }
+
+test('installDirectoryArgument quotes a path with spaces for NSIS', () => {
+  assert.equal(
+    installDirectoryArgument('C:\\Program Files\\DeepSeek Harness'),
+    '/D="C:\\Program Files\\DeepSeek Harness"',
+  )
+  assert.equal(installDirectoryArgument('C:\\NoSpace'), '/D="C:\\NoSpace"')
+})
 
 test('downloadFile writes a verified installer and reports progress', async () => {
   const body = Buffer.from('verified installer body')

@@ -96,7 +96,7 @@ export function apply(ctx, config) {
       void settleAlpha()
     }, 2000)
     const interval = setInterval(() => {
-      if (runtime.view?.handoff || runtime.view?.alpha?.handoff) void settleAlpha()
+      void settleAlpha()
     }, 30_000)
     return () => {
       clearTimeout(first)

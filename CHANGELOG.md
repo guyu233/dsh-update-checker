@@ -11,6 +11,16 @@
 - The pre-release switch and a non-`off` cadence now trigger an immediate check when saved, instead of waiting for the next timer tick.
 - Updated README, architecture notes, JSDoc module grouping, and test imports for the new layout.
 
+### Fixed
+
+- Feed selection accepts only `.exe` files, so an `.exe.blockmap` listed before the installer can no longer be downloaded as the update.
+- The NSIS install directory is passed as `/D="<path>"`; unquoted paths with spaces were truncated.
+- A failed automatic check resets its session flag, so the next timer tick retries instead of waiting for a restart.
+- Proxy changes on one session are serialized; overlapping `setProxy` calls no longer race.
+- The download stream registers its error listener before ending.
+- Desktop identification reads `app.asar/package.json` and falls back to `app.asar/dsh/package.json`; `develop` maps to `nightly`. Alpha/RC uses the identified version instead of the stable feed's `applicable` flag, so a build without `app-update.yml` still offers pre-release installs.
+- Stable proxy errors map to the localized proxy message, cadence save failures show the error state, and Alpha advanced controls are disabled while a transfer is running.
+
 ### Compatibility
 
 - No endpoint, setting, proxy, installer, locale, or agent-tool behavior changed.

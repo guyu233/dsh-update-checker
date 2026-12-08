@@ -560,7 +560,7 @@ window.__ModuleLoader__.load({
           const key = {
             remote: 'errorRemote', feed: 'errorFeed', parse: 'errorParse', download: 'errorDownload',
             hash: 'errorHash', signature: 'errorSignature', install: 'errorInstall', busy: 'errorBusy',
-            config: 'errorConfig',
+            config: 'errorConfig', proxy: 'errorProxy',
           }[code] ?? 'errorGeneric'
           return t(key)
         }
@@ -626,7 +626,7 @@ window.__ModuleLoader__.load({
                   void endpoint('setCadence', { cadence: event.target.value }).then((next) => {
                     if (next && typeof next === 'object') store.set(next)
                   }).catch((error) => {
-                    store.set({ ...snap, error: { code: 'config', detail: describe(error) } })
+                    store.set({ ...snap, phase: 'error', error: { code: 'config', detail: describe(error) } })
                   })
                 },
               },
@@ -793,7 +793,8 @@ window.__ModuleLoader__.load({
           const snap = useSyncExternalStore(store.subscribe, store.get)
           const alpha = snap.alpha
           if (!alpha || alpha.applicable !== true) return null
-          const busy = alpha.phase === 'checking' || alpha.phase === 'downloading' || alpha.phase === 'verifying'
+          const stableBusy = snap.phase === 'checking' || snap.phase === 'downloading' || snap.phase === 'verifying'
+          const busy = stableBusy || alpha.phase === 'checking' || alpha.phase === 'downloading' || alpha.phase === 'verifying'
           const newer = alpha.enabled === true && alpha.phase !== 'current' && alpha.phase !== 'armed'
             && typeof alpha.latest?.version === 'string'
           const state = alphaStatus(alpha)
@@ -850,6 +851,7 @@ window.__ModuleLoader__.load({
                 h('input', {
                   type: 'checkbox',
                   checked: alpha.advanced?.deleteInstaller === true,
+                  disabled: busy,
                   onChange: (event) => save({ deleteInstaller: event.target.checked }),
                 }),
                 t('alphaDeleteInstaller')),
@@ -858,6 +860,7 @@ window.__ModuleLoader__.load({
                 h('select', {
                   className: 'duc-select',
                   'aria-label': t('alphaProxy'),
+                  disabled: busy,
                   value: alpha.advanced?.proxyMode === 'custom' ? 'custom' : 'system',
                   onChange: (event) => save({ proxyMode: event.target.value }),
                 },
@@ -874,6 +877,7 @@ window.__ModuleLoader__.load({
                     defaultValue: alpha.advanced?.proxyUrl ?? '',
                     placeholder: t('alphaProxyPlaceholder'),
                     'aria-label': t('alphaProxyAddress'),
+                    disabled: busy,
                     onBlur: (event) => {
                       const value = event.target.value
                       if (value.trim() !== (alpha.advanced?.proxyUrl ?? '')) save({ proxyUrl: value })

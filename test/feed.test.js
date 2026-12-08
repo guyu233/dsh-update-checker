@@ -66,6 +66,20 @@ test('selectRelease prefers the executable and resolves its URL', () => {
   assert.equal(release.stagingPercentage, 100)
 })
 
+test('selectRelease ignores a blockmap listed before the executable', () => {
+  const document = {
+    version: '0.2.2-rc.3',
+    files: [
+      { url: `${FEED_URL}deepseek-harness-0.2.2-rc.3-win-x64.exe.blockmap`, size: 3210, sha512: 'AA==' },
+      { url: `${FEED_URL}deepseek-harness-0.2.2-rc.3-win-x64.exe`, size: 299595752, sha512: 'GiJfUJ8Z+j2X0Q==' },
+    ],
+  }
+  const release = selectRelease(document, FEED_URL)
+  assert.equal(release.url, `${FEED_URL}deepseek-harness-0.2.2-rc.3-win-x64.exe`)
+  assert.equal(release.size, 299595752)
+  assert.equal(release.sha512, 'GiJfUJ8Z+j2X0Q==')
+})
+
 test('selectRelease falls back to the top-level path and digest', () => {
   const release = selectRelease({ version: '0.2.2', path: 'app.exe', sha512: 'AA==', size: undefined }, FEED_URL)
   assert.equal(release.url, `${FEED_URL}app.exe`)

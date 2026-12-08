@@ -31,15 +31,15 @@ index.js
 
 The client polls `status` and `alphaStatus`; both are read-only snapshots. The host does not start a check or settle a hand-off from a status call.
 
-- `index.js` schedules the launch checks, one 30-minute interval for cadence and pre-release checks, and one 2-second timeout plus 30-second interval to settle a hand-off (the interval is a no-op unless a hand-off is visible). Those are the only automatic triggers.
+- `index.js` schedules the launch checks, one 30-minute interval for cadence and pre-release checks, and one 2-second timeout plus 30-second interval to settle a hand-off. The settle timer always calls `settleAlpha()`, which is cheap when there is no hand-off; this avoids a stalled timer when the installed version catches up before the durable marker is cleared.
 - `readSettings()` reads one profile entry and returns cadence, the pre-release switch, installer cleanup, and proxy together. Snapshots use that result instead of three separate profile reads.
 - `readState()` and `readDesktop()` cache their result for 30 seconds. A state write refreshes the cache immediately; a desktop fact is immutable for a running shell, so a short cache only removes duplicate reads.
 - The client polls every 12 seconds at rest, 30 seconds while the document is hidden, 1 second while a check is running, and 400 ms only during a transfer.
 
 ## Update flow
 
-1. `service.status()` is polled by the client. It is a read-only snapshot: one `readSettings()`, then `publish()`. A separate 30-second interval in `index.js` calls `considerAuto()` and `considerAlphaAuto()`; `status` no longer starts either check.
-2. `considerAuto()` reads the packaged desktop facts. The row is applicable only when `process.platform === 'win32'`, `resources/app.asar/package.json` exists, `resources/app-update.yml` carries an HTTPS feed URL, and the selected channel is `nightly`. The selected channel comes from `%APPDATA%/@deepseek-ai/dsh-desktop/desktop/settings.json` (`updates.channel`), falling back to `dshDesktopUpdateChannel` in the manifest.
+1. `service.status()` is polled by the client. It is a read-only snapshot: one `readSettings()`, then `publish()`. A separate 30-minute interval in `index.js` calls `considerAuto()` and `considerAlphaAuto()`; `status` no longer starts either check. A failed check resets its session flag so the next interval can retry.
+2. `considerAuto()` reads the packaged desktop facts. The stable row is applicable only when `process.platform === 'win32'`, a desktop manifest exists (`resources/app.asar/package.json`, or `resources/app.asar/dsh/package.json` for the runtime layout), `resources/app-update.yml` carries an HTTPS feed URL, and the selected channel is `nightly`. The selected channel comes from `%APPDATA%/@deepseek-ai/dsh-desktop/desktop/settings.json` (`updates.channel`), falling back to `dshDesktopUpdateChannel` in the manifest; `develop` is read as `nightly`. Without `app-update.yml` the stable row stays hidden, but the desktop is still identified and Alpha/RC remains available.
 3. `doCheck()` builds the channel document URL (`nightly.yml`, `stable.yml`, or `latest.yml`), fetches it with a 20 s deadline, parses it with the dependency-free reader in `lib/versions.js`, and selects the `.exe` entry.
 4. `selectRelease()` resolves the relative installer URL and refuses a URL that is not HTTPS or not on the feed host. The version is compared with `isNewerVersion()`; `stagingPercentage` is copied into the snapshot and otherwise ignored.
 5. A newer version sets `phase: 'available'` and `prompt: true` unless that version was dismissed. A manual check reopens a dismissed prompt.
@@ -49,12 +49,14 @@ The client polls `status` and `alphaStatus`; both are read-only snapshots. The h
    - it computes SHA-512 while streaming and compares it with the feed;
    - it runs `Get-AuthenticodeSignature` through PowerShell and requires `Status: Valid` with `DeepSeek` in the signer subject;
    - it deletes the previous installer and renames the partial file.
-7. `armInstaller()` starts a detached PowerShell waiter with the installer path and install directory in its environment. The waiter polls for the `DeepSeek Harness` process, waits 30 minutes at most, then runs the installer with `--updated /S --force-run /D=<installDir>`. Its pid is written to `state.json` as the hand-off.
+7. `armInstaller()` starts a detached PowerShell waiter with the installer path and install directory in its environment. The waiter polls for the `DeepSeek Harness` process, waits 30 minutes at most, then runs the installer with `--updated /S --force-run /D="<installDir>"`. The quoted `/D=` keeps an install path with spaces intact. Its pid is written to `state.json` as the hand-off.
 8. `publish()` exposes `handoff: {version, waiting}`. Once the installed version is no longer older than the hand-off version, it clears the marker, optionally deletes `installer.exe`, and the row returns to normal.
 
 The installer path never crosses the wire. The client sees only the version, size, release date, staging percentage, progress counters, and error codes.
 
 ## Alpha / RC flow
+
+Alpha/RC uses the identified desktop version, not the stable row's `applicable` flag. A build with no `app-update.yml` can still compare tags, download, and hand off; only the stable/nightly feed row needs that file.
 
 1. `service.alphaCheck()` runs `git ls-remote --tags` against both `https://github.com/deepseek-ai/deepseek-harness.git` and `https://github.com/guyu233/deepseek-harness.git` (30 s deadline, no credential prompt). `lib/versions.js` drops peeled refs, keeps only `-alpha.N` and `-rc.N`, merges duplicates, and sorts by semantic version.
 2. `newerPrereleases()` keeps at most eight versions newer than the installed build. For each candidate, `probeInstaller()` sends a HEAD request to the official URL first and the user's GitHub URL second. A 404/403/410 means "not in this channel"; a 200/206 returns `Content-Length`. The first hit wins, so the official channel wins whenever it has the same version.
@@ -64,7 +66,7 @@ The installer path never crosses the wire. The client sees only the version, siz
    - Official installers run the same `verifySignature()` as stable: `Status: Valid` and a signer subject containing `DeepSeek`.
    - GitHub builds are unsigned. When the page supplied a SHA-256, `downloadFile()` computes SHA-256 and refuses a mismatch. When the page was unreadable, only the size is enforced; the confirmation warns that the build is unsigned.
 6. `armInstaller(..., 'alpha')` writes `alpha-install.log` and `state.alpha.handoff` with its own pid, version, source, and log. It starts the same detached waiter as the stable flow, so the two hand-off slots never overwrite each other. The UI then shows `phase: 'armed'` with the quit-from-tray card.
-7. `settleAlpha()` runs two seconds after activation and then every 30 seconds from `index.js`; it is no longer tied to a status poll. It:
+7. `settleAlpha()` runs two seconds after activation and then every 30 seconds from `index.js`; it is no longer tied to a status poll, and the timer does not stop when a visible hand-off disappears before the durable marker is cleared. It:
    - installed version caught up → clear the hand-off, optionally delete `alpha-installer.exe`, and set `phase: 'current'`;
    - installed version still older and the waiter is gone → clear the stale hand-off, delete the failed installer, and return `phase: 'available'` so the version can be downloaded again;
    - waiter still alive → leave the hand-off alone and suppress automatic checks.

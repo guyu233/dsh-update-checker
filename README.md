@@ -7,7 +7,7 @@ The built-in updater hides a build when this machine falls outside the feed's st
 ## Requirements
 
 - Windows x64. The desktop probe, installer hand-off, and Authenticode check are Windows-only; the plugin reports `applicable: false` elsewhere.
-- DeepSeek Harness desktop on the **development (nightly)** channel. On the stable channel the built-in updater keeps its normal row and this plugin stays hidden.
+- DeepSeek Harness desktop on the **development (nightly)** channel. Without `resources/app-update.yml` the stable/nightly row stays hidden, but the desktop version is still identified from `resources/app.asar/package.json` or `resources/app.asar/dsh/package.json`, so **Alpha / RC installers** still works.
 - `dsh ^0.2.3-alpha.2`, Node 22 or newer for the repository checks, and `git` on `PATH` for tag discovery.
 
 ## What the settings row does
@@ -15,7 +15,7 @@ The built-in updater hides a build when this machine falls outside the feed's st
 While the development channel is selected, **Settings → General** shows **Check for updates** directly under **Update channel**.
 
 - **Automatic check**: every launch, once a day, or only when asked.
-- **Check for updates**: reads `nightly.yml` (or the channel document named by the installed `app-update.yml`), parses it, and compares the feed version with the installed version. No percentage filtering.
+- **Check for updates**: reads `nightly.yml` (or the channel document named by the installed `app-update.yml`), parses it, and compares the feed version with the installed version. No percentage filtering. `develop` in desktop settings is treated as `nightly`.
 - **Update**: after confirmation, downloads the exact installer named by the feed, checks its size, SHA-512, and Authenticode signature, then arms a detached waiter.
 - **Quit from the tray**: the waiter starts the silent install only after the app has fully exited. Closing the window leaves the tray process running, and the installer cannot replace the install directory. If the app is still running after 30 minutes, the hand-off is cancelled.
 
@@ -124,7 +124,7 @@ Under `%LOCALAPPDATA%\dsh-update-checker`:
 
 ## Known limitations
 
-- Windows x64 only; the settings row reports `applicable: false` on other platforms.
+- Windows x64 only; the update rows report `applicable: false` on other platforms.
 - A download cannot be cancelled from the UI; it runs until it completes, fails, or hits its 30-minute deadline.
 - GitHub's expanded-assets page is HTML, not an API. If its layout changes, the plugin falls back to the conventional `-unsigned` file name and skips SHA-256 verification, keeping only the size check.
 - The official bin directory has no index. Version discovery depends on upstream tags plus a HEAD probe for each candidate; at most eight newer versions are checked per run.
