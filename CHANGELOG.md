@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.3 — 2026-12-08
+
+### Fixed
+
+- Git preflight is no longer fatal. If `git --version` or either `git ls-remote` call fails, version discovery continues through GitHub's tag and release APIs instead of abandoning the whole check.
+- Tag discovery retries once without synthetic `-c http.proxy` options in system-proxy mode, so Git's own configured proxy can recover the request. A custom proxy is never bypassed, because that would hide the route the user selected.
+- The upstream tag list now has a GitHub tags API fallback, so an unavailable Git process cannot silently reduce the catalog to the user's GitHub releases or an empty list.
+- A tag request that fails for both repositories now keeps the underlying error and only throws when every API fallback also returns nothing.
+
+### Compatibility
+
+- No endpoint change. Catalog assembly and `missingCurrent` behavior are unchanged.
+- The plugin version is `0.6.3`.
+
 ## 0.6.2 — 2026-12-08
 
 ### Fixed

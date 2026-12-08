@@ -114,8 +114,8 @@ To release a new version:
 3. Tag the commit with `v<package.json version>` and push the tag.
 
 ```sh
-git tag v0.6.2
-git push origin main v0.6.2
+git tag v0.6.3
+git push origin main v0.6.3
 ```
 
 A rerun of the release job for an existing tag uploads the assets with `--clobber` instead of creating a duplicate release.
@@ -138,7 +138,7 @@ Under `%LOCALAPPDATA%\dsh-update-checker`:
 - Every download is written to a `.partial` file, checked for size and its published digest, then renamed only after the optional Authenticode check.
 - Stable/nightly installers and official version installers require `Status: Valid` and a signer subject containing `DeepSeek`. It does not pin a certificate thumbprint or publisher name.
 - Your GitHub builds are unsigned and are always marked **非官方（GitHub）**. The plugin therefore checks the file size and, when the expanded-assets page is readable, the published SHA-256. It never treats an unsigned file as Authenticode-valid; the confirmation card says the build is unsigned.
-- `git ls-remote` runs with `GIT_TERMINAL_PROMPT=0` and a deadline, so a private or broken remote cannot hold the app open.
+- `git ls-remote` runs with `GIT_TERMINAL_PROMPT=0` and a deadline, so a private or broken remote cannot hold the app open. In system-proxy mode a failed tag request retries once with Git's own proxy configuration; a missing Git process falls through to the GitHub tags/releases APIs instead of failing the check.
 - GitHub requests use a dedicated Electron session with Chromium's network stack. The saved Download proxy setting selects the Windows system proxy or one explicit HTTP/HTTPS/SOCKS address; a custom proxy failure is not retried over a direct Node connection. If the Electron bridge is unavailable, Node `fetch` is used and cannot apply either proxy mode, so custom mode refuses to start.
 
 ## Known limitations

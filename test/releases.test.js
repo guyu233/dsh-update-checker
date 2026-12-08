@@ -16,10 +16,12 @@ import {
   ownInstallerName,
   ownInstallerUrl,
   ownReleaseApiUrl,
+  parseGithubTagVersions,
   parseOwnAssets,
   parseOwnRelease,
   parseOwnReleaseVersions,
   parseTagRefs,
+  upstreamTagsApiUrl,
   releaseKind,
   versionOfInstaller,
   versionOfTag,
@@ -167,6 +169,17 @@ test('parseOwnReleaseVersions keeps semantic release tags only', () => {
     { tag_name: 'v0.2.2-rc.5' },
   ]), ['0.2.3-alpha.4', '0.2.2-rc.5'])
   assert.deepEqual(parseOwnReleaseVersions(null), [])
+})
+
+test('the upstream tag API keeps dsh-prefixed versions and drops non-versions', () => {
+  assert.equal(upstreamTagsApiUrl(), 'https://api.github.com/repos/deepseek-ai/deepseek-harness/tags?per_page=100')
+  assert.deepEqual(parseGithubTagVersions([
+    { name: 'dsh-v0.2.3-alpha.4' },
+    { name: 'dsh-v0.2.3-alpha.4' },
+    { name: 'nightly' },
+    { name: 'dsh-v0.2.2-rc.5' },
+  ]), ['0.2.3-alpha.4', '0.2.2-rc.5'])
+  assert.deepEqual(parseGithubTagVersions(null), [])
 })
 
 test('parseOwnAssets chooses the unsigned exe and reads its SHA-256', () => {
