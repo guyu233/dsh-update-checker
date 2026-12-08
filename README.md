@@ -30,7 +30,7 @@ The two sources are:
 - **Official**: `https://download.deepseek.com/dsh-desk/bin/win-x64/deepseek-harness-<version>-win-x64.exe`. Formal releases are also probed in the official `stable/` subdirectory. The directory has no listing, so each candidate URL is probed with a HEAD request.
 - **Your GitHub releases** (`非官方` / unofficial): assets on `https://github.com/guyu233/deepseek-harness/releases`. The expanded-assets page supplies the exact file name and SHA-256. An entry from this source is labelled **非官方（GitHub）** in the picker and on the confirmation card.
 
-When both sources carry the same version, the official file wins; the GitHub file is not listed as a duplicate. The installed build is always probed too, so a tag-discovery miss cannot silently remove the current version from the picker. If neither source has an installer for it, the row explicitly warns that the installed version is missing instead of pretending the list is complete. GitHub asset metadata is read from the REST release first and the expanded-assets page second; only the version is compared: trailing build markers such as `-unsigned` are ignored, and `deepseek-harness-0.2.3-alpha.4-win-x64-unsigned.exe` is treated as version `0.2.3-alpha.4`. A tag whose installer exists in neither source is omitted instead of producing a dead entry.
+When both sources carry the same version, the official file wins; the GitHub file is not listed as a duplicate. The installed build is always probed too, so a tag-discovery miss cannot silently remove the current version from the picker. If neither source has an installer for it, the row explicitly warns that the installed version is missing instead of pretending the list is complete. If a check observes the installed build only as a GitHub candidate, it records that fact; when the official channel later offers that version or a newer one, the row and confirmation card prompt for the official replacement, including a same-version overwrite. GitHub asset metadata is read from the REST release first and the expanded-assets page second; only the version is compared: trailing build markers such as `-unsigned` are ignored, and `deepseek-harness-0.2.3-alpha.4-win-x64-unsigned.exe` is treated as version `0.2.3-alpha.4`. A tag whose installer exists in neither source is omitted instead of producing a dead entry.
 
 Use the version dropdown to inspect the full catalog: each option shows the version, its kind (formal / rc / alpha / other), the source, and an **installed** marker for the current build. The automatic monitoring switch only controls background checks; **Check now**, selecting a version, and installing work with it off.
 
@@ -114,8 +114,8 @@ To release a new version:
 3. Tag the commit with `v<package.json version>` and push the tag.
 
 ```sh
-git tag v0.6.3
-git push origin main v0.6.3
+git tag v0.6.4
+git push origin main v0.6.4
 ```
 
 A rerun of the release job for an existing tag uploads the assets with `--clobber` instead of creating a duplicate release.

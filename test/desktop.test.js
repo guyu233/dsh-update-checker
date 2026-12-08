@@ -122,6 +122,47 @@ test('the picker warns when the installed version is absent from the catalog', (
   assert.equal(alpha.older, true)
 })
 
+test('an unofficial current build is offered an official replacement when one appears', () => {
+  const facts = { applicable: false, identified: true, currentVersion: '0.2.3-alpha.4', channel: 'stable', feedUrl: null, installDir: 'C:\\Program Files\\DeepSeek Harness', reason: 'feed' }
+  const state = {
+    alpha: {
+      handoff: null,
+      latest: null,
+      lastCheckedAt: null,
+      dismissedVersion: null,
+      catchUpDismissedVersion: null,
+      unofficialCurrent: { version: '0.2.3-alpha.4', source: 'github' },
+    },
+  }
+  const settings = { enabled: false, deleteInstaller: false, cadence: 'launch', proxy: { mode: 'system', url: '' } }
+  const official = { version: '0.2.3-alpha.4', source: 'official', size: 200, kind: 'alpha', url: 'https://example.invalid/alpha.exe' }
+  runtime.alphaView = { phase: 'current', latest: official, selected: official, catalog: [official], error: null, prompt: true, progress: null }
+  const alpha = alphaSnapshot(facts, state, settings)
+  assert.equal(alpha.officialCatchUp.version, '0.2.3-alpha.4')
+  assert.equal(alpha.prompt, true)
+  assert.equal(alpha.installable, false)
+})
+
+test('a dismissed official catch-up stops the prompt', () => {
+  const facts = { applicable: false, identified: true, currentVersion: '0.2.3-alpha.4', channel: 'stable', feedUrl: null, installDir: 'C:\\Program Files\\DeepSeek Harness', reason: 'feed' }
+  const state = {
+    alpha: {
+      handoff: null,
+      latest: null,
+      lastCheckedAt: null,
+      dismissedVersion: null,
+      catchUpDismissedVersion: '0.2.3-alpha.4',
+      unofficialCurrent: { version: '0.2.3-alpha.4', source: 'github' },
+    },
+  }
+  const settings = { enabled: false, deleteInstaller: false, cadence: 'launch', proxy: { mode: 'system', url: '' } }
+  const official = { version: '0.2.3-alpha.4', source: 'official', size: 200, kind: 'alpha', url: 'https://example.invalid/alpha.exe' }
+  runtime.alphaView = { phase: 'current', latest: official, selected: official, catalog: [official], error: null, prompt: true, progress: null }
+  const alpha = alphaSnapshot(facts, state, settings)
+  assert.equal(alpha.officialCatchUp, null)
+  assert.equal(alpha.prompt, false)
+})
+
 test('an empty catalog never offers a remembered installer before the first check', () => {
   const facts = { applicable: false, identified: true, currentVersion: '0.2.3-alpha.4', channel: 'stable', feedUrl: null, installDir: 'C:\\Program Files\\DeepSeek Harness', reason: 'feed' }
   const state = {

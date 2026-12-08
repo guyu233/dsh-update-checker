@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.4 — 2026-12-08
+
+### Added
+
+- When a check observes that the installed build exists only as an unofficial GitHub candidate, the plugin records `unofficialCurrent`. If the official channel later catches up with that version or a newer one, `officialCatchUp` is exposed and the settings row plus confirmation card offer the official replacement.
+- Official catch-up has its own skip state (`catchUpDismissedVersion`), so dismissing it does not suppress a normal update prompt for the same version.
+- A same-version official reinstall is allowed only for this catch-up case. The hand-off records `reinstall`, so the UI stays armed while the waiter runs even though the installed version string has not changed.
+
+### Compatibility
+
+- No endpoint shape change beyond the additive `officialCatchUp` field and the optional `catchUp` flag on `alphaDismiss`.
+- The plugin version is `0.6.4`.
+
 ## 0.6.3 — 2026-12-08
 
 ### Fixed

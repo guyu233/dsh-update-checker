@@ -126,6 +126,10 @@ window.__ModuleLoader__.load({
       alphaChecking: 'Checking the official and GitHub installer channels…',
       alphaCurrent: 'The selected version is already installed.',
       alphaCurrentMissing: 'The installed version {version} was not found in the official channel or your GitHub releases. Its installer could not be added to the list.',
+      alphaCatchUpRow: 'The official channel now offers {version}; the installed build was detected as unofficial.',
+      alphaCatchUpTitle: 'Install the official {version}?',
+      alphaCatchUpBody: 'The installed {current} was detected as an unofficial GitHub build. The official channel now provides {version}; replacing it with the official installer is recommended.',
+      alphaInstallOfficial: 'Install official build',
       alphaAvailable: '{kind} {version} is available from {source}.',
       alphaSourceOfficial: 'the official channel',
       alphaSourceGithub: 'your GitHub releases (unofficial)',
@@ -219,6 +223,10 @@ window.__ModuleLoader__.load({
       alphaChecking: '正在检查官方和 GitHub 安装包渠道…',
       alphaCurrent: '所选版本已经安装。',
       alphaCurrentMissing: '当前已安装的 {version} 没有在官方渠道或你的 GitHub Releases 中找到，暂时无法把它的安装包加入列表。',
+      alphaCatchUpRow: '官方渠道已提供 {version}；当前安装的是非官方构建。',
+      alphaCatchUpTitle: '改用官方版 {version}？',
+      alphaCatchUpBody: '检测到当前安装的 {current} 是非官方 GitHub 构建。官方渠道现在已经提供 {version}，建议用官方安装包覆盖安装。',
+      alphaInstallOfficial: '安装官方版',
       alphaAvailable: '发现{kind} {version}，来源：{source}。',
       alphaSourceOfficial: '官方渠道',
       alphaSourceGithub: '你的 GitHub Releases（非官方）',
@@ -787,7 +795,7 @@ window.__ModuleLoader__.load({
         }
 
         function alphaFacts(alpha) {
-          const selected = alpha?.selected ?? alpha?.latest
+          const selected = alpha?.officialCatchUp ?? alpha?.selected ?? alpha?.latest
           return {
             version: selected?.version ?? '',
             current: alpha?.currentVersion ?? '',
@@ -871,6 +879,9 @@ window.__ModuleLoader__.load({
                 alpha.missingCurrent === true
                   ? h('div', { className: 'duc-warn' }, t('alphaCurrentMissing', { version: alpha.currentVersion }))
                   : null,
+                alpha.officialCatchUp
+                  ? h('div', { className: 'duc-warn' }, t('alphaCatchUpRow', { version: alpha.officialCatchUp.version }))
+                  : null,
                 meta ? h('div', { className: 'duc-meta' }, meta) : null),
               h('div', { className: 'duc-controls' },
                 h('label', { className: 'duc-check' },
@@ -899,7 +910,15 @@ window.__ModuleLoader__.load({
                       if (next && typeof next === 'object') store.set(next)
                     }).catch(() => {})
                   },
-                }, alpha.phase === 'error' ? t('alphaRetry') : t('alphaInstallSelected')) : null)),
+                }, alpha.phase === 'error' ? t('alphaRetry') : t('alphaInstallSelected')) : null,
+                alpha.officialCatchUp ? h('button', {
+                  type: 'button', className: 'duc-button', disabled: busy,
+                  onClick: () => {
+                    void endpoint('alphaAsk', { version: alpha.officialCatchUp.version }).then((next) => {
+                      if (next && typeof next === 'object') store.set(next)
+                    }).catch(() => {})
+                  },
+                }, t('alphaInstallOfficial')) : null)),
             h('div', { className: 'duc-field duc-alpha-picker' },
               h('span', { className: 'duc-label' }, t('alphaSelect')),
               h('select', {
@@ -977,12 +996,17 @@ window.__ModuleLoader__.load({
         function AlphaPrompt() {
           const snap = useSyncExternalStore(store.subscribe, store.get)
           const alpha = snap.alpha
-          const target = alpha?.selected ?? alpha?.latest
+          const catchUp = alpha?.officialCatchUp ?? null
+          const target = catchUp ?? alpha?.selected ?? alpha?.latest
           const [armHidden, setArmHidden] = useState(false)
           const primary = useRef(null)
-          const confirming = alpha?.applicable === true
-            && alpha.prompt === true && alpha.phase === 'available' && typeof target?.version === 'string'
           const working = alpha?.phase === 'downloading' || alpha?.phase === 'verifying'
+          const catchUpConfirming = alpha?.applicable === true && catchUp !== null
+            && alpha.prompt === true && alpha.phase !== 'armed' && !working
+            && (alpha.phase === 'current' || alpha.phase === 'available')
+            && typeof target?.version === 'string'
+          const confirming = alpha?.applicable === true && (catchUpConfirming
+            || (alpha.prompt === true && alpha.phase === 'available' && typeof target?.version === 'string'))
           const armed = alpha?.applicable === true && alpha.phase === 'armed'
             && alpha.handoff !== null && typeof alpha.handoff === 'object' && armHidden !== true
           const open = alpha?.applicable === true && (confirming || working || armed)
@@ -1014,19 +1038,21 @@ window.__ModuleLoader__.load({
               ? (alpha.phase === 'verifying' ? t('alphaVerifying') : t('alphaDownloading', {
                   percent: typeof alpha.progress?.percent === 'number' ? `${alpha.progress.percent}%` : '…',
                 }))
-              : t('alphaConfirmTitle', facts)
+              : catchUpConfirming ? t('alphaCatchUpTitle', facts) : t('alphaConfirmTitle', facts)
           const body = armed
             ? t('alphaArmedBody')
             : working
               ? t('alphaWorkingBody')
-              : t(target?.source === 'github'
-                ? 'alphaConfirmBodyGithub'
-                : target?.source === 'official' ? 'alphaConfirmBodyOfficial' : 'alphaConfirmBodyUnknown', facts)
+              : catchUpConfirming
+                ? t('alphaCatchUpBody', facts)
+                : t(target?.source === 'github'
+                  ? 'alphaConfirmBodyGithub'
+                  : target?.source === 'official' ? 'alphaConfirmBodyOfficial' : 'alphaConfirmBodyUnknown', facts)
           return h('div', { className: 'duc-card', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'duc-alpha-title' },
             h('style', null, CSS),
             h('h2', { className: 'duc-card-title', id: 'duc-alpha-title' }, title),
             h('p', { className: 'duc-card-body' }, body),
-            confirming && alpha.older === true ? h('p', { className: 'duc-warn', role: 'status' }, t('alphaOlderWarning', facts)) : null,
+            confirming && alpha.older === true && !catchUpConfirming ? h('p', { className: 'duc-warn', role: 'status' }, t('alphaOlderWarning', facts)) : null,
             !working && target?.source === 'github' && !armed
               ? h('p', { className: 'duc-meta' }, t('alphaUnsigned'))
               : null,
@@ -1047,7 +1073,7 @@ window.__ModuleLoader__.load({
               confirming ? h('button', {
                 type: 'button', className: 'duc-button',
                 onClick: () => {
-                  void endpoint('alphaDismiss', { version: target.version }).then((next) => {
+                  void endpoint('alphaDismiss', { version: target.version, catchUp: catchUpConfirming }).then((next) => {
                     if (next && typeof next === 'object') store.set(next)
                   }).catch(() => {})
                 },

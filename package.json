@@ -1,6 +1,6 @@
 {
   "name": "dsh-update-checker",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "type": "module",
   "description": "Adds a compact Check for updates row under the Desktop update channel: reads the newest installer straight from the upstream feed (ignoring staged rollout), checks once per launch or once a day, and downloads, verifies and installs only after the user confirms. It also builds a DSH version picker from every official and GitHub installer (formal, rc, alpha) and marks versions that come from the user's own GitHub releases as unofficial. Download requests can follow the Windows system proxy or use one explicit HTTP/HTTPS/SOCKS proxy.",
   "engines": {
