@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
     const PACKAGE = 'dsh-update-checker'
     const ENDPOINTS = [
       'status', 'check', 'setCadence', 'dismiss', 'later', 'ask', 'update',
-      'alphaStatus', 'alphaCheck', 'alphaConfig', 'alphaDownload', 'alphaAsk', 'alphaLater', 'alphaDismiss',
+      'alphaStatus', 'alphaCheck', 'alphaConfig', 'alphaSelect', 'alphaDownload', 'alphaAsk', 'alphaLater', 'alphaDismiss',
     ]
 
     function describe(error) {
@@ -118,17 +118,31 @@ window.__ModuleLoader__.load({
       errorBusy: 'That update is no longer current. Check again.',
       errorConfig: 'The setting could not be saved.',
       errorGeneric: 'The update check failed.',
-      alphaTitle: 'Alpha / RC installers',
-      alphaDescription: 'Reads alpha and rc tags, then downloads the installer directly from the official bin directory or your GitHub releases. When both channels carry the same version, the official one wins. Only the version is compared; build suffixes such as -unsigned are ignored.',
-      alphaEnable: 'Enable pre-release monitoring',
-      alphaChecking: 'Checking both installer channels…',
-      alphaCurrent: 'No newer alpha or rc installer is published.',
-      alphaAvailable: 'Alpha/RC {version} is available from {source}.',
+      alphaTitle: 'DSH version installers',
+      alphaDescription: 'Choose any published DSH installer. Versions are read from official tags and your GitHub releases. An official file wins when both carry the version; versions only on GitHub are marked unofficial.',
+      alphaEnable: 'Check for new versions automatically',
+      alphaChecking: 'Checking the official and GitHub installer channels…',
+      alphaCurrent: 'The selected version is already installed.',
+      alphaAvailable: '{kind} {version} is available from {source}.',
       alphaSourceOfficial: 'the official channel',
-      alphaSourceGithub: 'your GitHub releases',
+      alphaSourceGithub: 'your GitHub releases (unofficial)',
+      alphaSourceOfficialShort: 'Official',
+      alphaSourceGithubShort: 'Unofficial (GitHub)',
+      alphaKindStable: 'Release',
+      alphaKindRc: 'RC',
+      alphaKindAlpha: 'Alpha',
+      alphaKindOther: 'Build',
+      alphaInstalled: 'installed',
+      alphaSelect: 'Installer version',
+      alphaCatalogCount: '{count} versions',
+      alphaInstallSelected: 'Install selected',
       alphaSourceUnknown: 'a published channel',
-      alphaDisabled: 'Pre-release monitoring is off.',
-      alphaCheck: 'Check alpha/rc',
+      alphaDisabled: 'Automatic version checks are off.',
+      alphaAutoOff: 'Automatic checks are off; you can still choose a version manually.',
+      alphaNoVersions: 'No downloadable installer was found.',
+      alphaOlderShort: 'This version is older than the installed one.',
+      alphaOlderWarning: 'This installer is older than the installed {current}; installing it will downgrade DSH.',
+      alphaCheck: 'Refresh versions',
       alphaDownload: 'Download {version}',
       alphaRetry: 'Retry download',
       alphaDeleteInstaller: 'Delete the downloaded installer after install',
@@ -139,7 +153,7 @@ window.__ModuleLoader__.load({
       alphaProxyPlaceholder: 'http://127.0.0.1:7890',
       alphaProxyHint: 'Used for update feeds, the GitHub release page, installer downloads, and git tag discovery. Supports http://, https://, socks4:// and socks5://; credentials are not stored.',
       alphaCheckedAt: 'Last checked {at}',
-      alphaLatest: 'Installer {version}',
+      alphaLatest: 'Selected installer {version}',
       alphaDownloading: 'Downloading {percent}',
       alphaVerifying: 'Verifying the installer…',
       alphaArmed: 'Verified. Quit the app from the tray to install.',
@@ -148,14 +162,14 @@ window.__ModuleLoader__.load({
       alphaWorkingBody: 'Keep the app open while the installer downloads. Installation starts only after you quit from the tray.',
       alphaConfirmTitle: 'Download {version}?',
       alphaConfirmBodyOfficial: 'Installed: {current}. This installer comes from the official channel; its Authenticode signature must name DeepSeek before it can run. Installation starts only after you quit the app.',
-      alphaConfirmBodyGithub: 'Installed: {current}. This is your unsigned GitHub build, so Authenticode is unavailable; the size and the SHA-256 published on the release page are checked instead. Installation starts only after you quit the app.',
+      alphaConfirmBodyGithub: 'Installed: {current}. This is an unofficial, unsigned GitHub build, so Authenticode is unavailable; the size and the SHA-256 published on the release page are checked instead. Installation starts only after you quit the app.',
       alphaConfirmBodyUnknown: 'Installed: {current}. Both channels will be checked again before downloading. Official files require a DeepSeek signature; your unsigned GitHub builds are checked by size and the published SHA-256. Installation starts only after you quit the app.',
       alphaUnsigned: 'Unsigned build from GitHub; checked against the published SHA-256 when available.',
       alphaNetwork: 'Could not reach the installer channels.',
       errorProxy: 'The download proxy is invalid, empty, or unreachable. Check Download proxy.',
       alphaGit: 'git is not available on PATH.',
       alphaUnavailable: 'This version no longer has an installer.',
-      alphaError: 'The pre-release check failed.',
+      alphaError: 'The installer picker check failed.',
       alphaSkipped: 'Version {version} was skipped. You can still download it.',
     }
     const ZH = {
@@ -196,17 +210,31 @@ window.__ModuleLoader__.load({
       errorBusy: '这个更新已经变化，请重新检查。',
       errorConfig: '没能保存这个设置。',
       errorGeneric: '检查更新失败。',
-      alphaTitle: 'Alpha / RC 安装包',
-      alphaDescription: '读取 alpha 和 rc 标签，直接从官方 bin 目录或你的 GitHub Releases 下载安装包。同一版本两边都有时走官方；只比较版本号，-unsigned 等构建后缀不影响判断。',
-      alphaEnable: '开启预发布监测',
-      alphaChecking: '正在检查两个安装包渠道…',
-      alphaCurrent: '没有更新的 alpha 或 rc 安装包。',
-      alphaAvailable: '发现 {source} 的 Alpha/RC {version}。',
+      alphaTitle: 'DSH 版本安装包',
+      alphaDescription: '从官方标签和你的 GitHub Releases 读取所有可下载的 DSH 版本。官方有安装包时优先使用官方；只有 GitHub 有时标记为「非官方」。',
+      alphaEnable: '自动检查新版本',
+      alphaChecking: '正在检查官方和 GitHub 安装包渠道…',
+      alphaCurrent: '所选版本已经安装。',
+      alphaAvailable: '发现{kind} {version}，来源：{source}。',
       alphaSourceOfficial: '官方渠道',
-      alphaSourceGithub: '你的 GitHub Releases',
+      alphaSourceGithub: '你的 GitHub Releases（非官方）',
+      alphaSourceOfficialShort: '官方',
+      alphaSourceGithubShort: '非官方（GitHub）',
+      alphaKindStable: '正式版',
+      alphaKindRc: 'RC',
+      alphaKindAlpha: 'Alpha',
+      alphaKindOther: '其他',
+      alphaInstalled: '已安装',
+      alphaSelect: '安装包版本',
+      alphaCatalogCount: '{count} 个版本',
+      alphaInstallSelected: '安装所选版本',
       alphaSourceUnknown: '已发布渠道',
-      alphaDisabled: '预发布监测未开启。',
-      alphaCheck: '检查 alpha/rc',
+      alphaDisabled: '自动版本检查未开启。',
+      alphaAutoOff: '自动检查未开启，仍可手动选择版本。',
+      alphaNoVersions: '没有找到可下载的安装包。',
+      alphaOlderShort: '该版本低于当前已安装版本。',
+      alphaOlderWarning: '所选安装包低于当前安装的 {current}，安装后会降级 DSH。',
+      alphaCheck: '刷新版本列表',
       alphaDownload: '下载 {version}',
       alphaRetry: '重新下载',
       alphaDeleteInstaller: '安装完成后删除已下载的安装包',
@@ -217,7 +245,7 @@ window.__ModuleLoader__.load({
       alphaProxyPlaceholder: 'http://127.0.0.1:7890',
       alphaProxyHint: '用于更新源、GitHub Release 页面、安装包下载和 git 标签查询。支持 http://、https://、socks4:// 和 socks5://，不保存账号密码。',
       alphaCheckedAt: '上次检查 {at}',
-      alphaLatest: '安装包 {version}',
+      alphaLatest: '所选安装包 {version}',
       alphaDownloading: '正在下载 {percent}',
       alphaVerifying: '正在校验安装包…',
       alphaArmed: '已校验。请从托盘退出应用以安装。',
@@ -226,14 +254,14 @@ window.__ModuleLoader__.load({
       alphaWorkingBody: '下载期间请保持应用打开。只有从托盘退出后才会开始安装。',
       alphaConfirmTitle: '下载 {version}？',
       alphaConfirmBodyOfficial: '当前安装的是 {current}。这个安装包来自官方渠道，必须带有 DeepSeek 的 Authenticode 签名才会运行。只有在你退出应用之后才会开始安装。',
-      alphaConfirmBodyGithub: '当前安装的是 {current}。这是你自己打包的未签名 GitHub 构建，无法校验 Authenticode，因此改为核对文件大小和 Release 页公布的 SHA-256。只有在你退出应用之后才会开始安装。',
+      alphaConfirmBodyGithub: '当前安装的是 {current}。这是一个非官方、未签名的 GitHub 构建，无法校验 Authenticode，因此改为核对文件大小和 Release 页公布的 SHA-256。只有在你退出应用之后才会开始安装。',
       alphaConfirmBodyUnknown: '当前安装的是 {current}。下载前会重新检查两个渠道：官方包要求 DeepSeek 签名，未签名的 GitHub 构建会核对文件大小和公布的 SHA-256。只有在你退出应用之后才会开始安装。',
       alphaUnsigned: '来自 GitHub 的未签名构建；有公布值时会核对 SHA-256。',
       alphaNetwork: '连接安装包渠道失败。',
       errorProxy: '下载代理无效、为空或连接不上，请检查「下载代理」设置。',
       alphaGit: 'PATH 里找不到 git。',
       alphaUnavailable: '这个版本已经没有可下载的安装包。',
-      alphaError: '预发布检查失败。',
+      alphaError: '安装包版本检查失败。',
       alphaSkipped: '已跳过 {version}，仍可以下载。',
     }
     const JA = {
@@ -493,6 +521,7 @@ window.__ModuleLoader__.load({
 .duc-alpha{display:flex;flex-direction:column;gap:10px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2);}
 .duc-alpha-head{display:flex;align-items:flex-start;gap:8px;}
 .duc-alpha-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-right:24px;}
+.duc-alpha-picker .duc-select{flex:1;min-width:180px;}
 .duc-field{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .duc-label{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);flex:none;min-width:88px;}
 .duc-input{flex:1;min-width:120px;height:32px;padding:0 10px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;}
@@ -740,13 +769,28 @@ window.__ModuleLoader__.load({
               }, t('update')) : null))
         }
 
+        function alphaSourceShort(source) {
+          return source === 'official'
+            ? t('alphaSourceOfficialShort')
+            : source === 'github' ? t('alphaSourceGithubShort') : t('alphaSourceUnknown')
+        }
+
+        function alphaKindLabel(kind) {
+          if (kind === 'stable') return t('alphaKindStable')
+          if (kind === 'rc') return t('alphaKindRc')
+          if (kind === 'alpha') return t('alphaKindAlpha')
+          return t('alphaKindOther')
+        }
+
         function alphaFacts(alpha) {
+          const selected = alpha?.selected ?? alpha?.latest
           return {
-            version: alpha?.latest?.version ?? '',
+            version: selected?.version ?? '',
             current: alpha?.currentVersion ?? '',
-            source: alpha?.latest?.source === 'official'
+            source: selected?.source === 'official'
               ? t('alphaSourceOfficial')
-              : alpha?.latest?.source === 'github' ? t('alphaSourceGithub') : t('alphaSourceUnknown'),
+              : selected?.source === 'github' ? t('alphaSourceGithub') : t('alphaSourceUnknown'),
+            kind: alphaKindLabel(selected?.kind),
             at: formatWhen(alpha?.checkedAt),
           }
         }
@@ -767,9 +811,6 @@ window.__ModuleLoader__.load({
             && alpha.phase !== 'downloading' && alpha.phase !== 'verifying' && alpha.phase !== 'armed') {
             return { text: alphaErrorText(alpha.error), tone: 'duc-error' }
           }
-          if (alpha.enabled !== true && alpha.phase !== 'armed' && alpha.phase !== 'downloading' && alpha.phase !== 'verifying') {
-            return { text: t('alphaDisabled'), tone: 'duc-meta' }
-          }
           switch (alpha.phase) {
             case 'checking': return { text: t('alphaChecking'), tone: 'duc-status' }
             case 'downloading': {
@@ -778,14 +819,18 @@ window.__ModuleLoader__.load({
             }
             case 'verifying': return { text: t('alphaVerifying'), tone: 'duc-status' }
             case 'armed': return { text: t('alphaArmed'), tone: 'duc-warn' }
-            case 'current': return { text: t('alphaCurrent'), tone: 'duc-ok' }
+            case 'current': return {
+              text: Array.isArray(alpha.catalog) && alpha.catalog.length > 0 ? t('alphaCurrent') : t('alphaNoVersions'),
+              tone: 'duc-ok',
+            }
             case 'available': {
               const facts = alphaFacts(alpha)
-              const skipped = alpha.dismissedVersion === alpha.latest?.version
-              return { text: skipped ? `${t('alphaAvailable', facts)} ${t('alphaSkipped', facts)}` : t('alphaAvailable', facts), tone: 'duc-status' }
+              const skipped = alpha.dismissedVersion === (alpha.selected ?? alpha.latest)?.version
+              const text = skipped ? `${t('alphaAvailable', facts)} ${t('alphaSkipped', facts)}` : t('alphaAvailable', facts)
+              return { text: alpha.older === true ? `${text} ${t('alphaOlderShort', facts)}` : text, tone: 'duc-status' }
             }
             case 'error': return { text: alpha.error ? alphaErrorText(alpha.error) : t('alphaError'), tone: 'duc-error' }
-            default: return alpha.enabled === true ? null : { text: t('alphaDisabled'), tone: 'duc-meta' }
+            default: return alpha.enabled === true ? null : { text: t('alphaAutoOff'), tone: 'duc-meta' }
           }
         }
 
@@ -795,8 +840,9 @@ window.__ModuleLoader__.load({
           if (!alpha || alpha.applicable !== true) return null
           const stableBusy = snap.phase === 'checking' || snap.phase === 'downloading' || snap.phase === 'verifying'
           const busy = stableBusy || alpha.phase === 'checking' || alpha.phase === 'downloading' || alpha.phase === 'verifying'
-          const newer = alpha.enabled === true && alpha.phase !== 'current' && alpha.phase !== 'armed'
-            && typeof alpha.latest?.version === 'string'
+          const catalog = Array.isArray(alpha.catalog) ? alpha.catalog : []
+          const selected = alpha.selected ?? alpha.latest
+          const installable = alpha.installable === true && typeof selected?.version === 'string'
           const state = alphaStatus(alpha)
           const save = (patch) => {
             void endpoint('alphaConfig', patch).then((next) => {
@@ -808,7 +854,8 @@ window.__ModuleLoader__.load({
           }
           const meta = [
             alpha.checkedAt ? t('alphaCheckedAt', { at: formatWhen(alpha.checkedAt) }) : '',
-            alpha.latest?.version || alpha.handoff?.version ? t('alphaLatest', { version: alpha.latest?.version || alpha.handoff?.version }) : '',
+            catalog.length > 0 ? t('alphaCatalogCount', { count: catalog.length }) : '',
+            selected?.version || alpha.handoff?.version ? t('alphaLatest', { version: selected?.version || alpha.handoff?.version }) : '',
           ].filter(Boolean).join(' · ')
           return h('div', { className: 'duc-alpha', role: 'group', 'aria-label': t('alphaTitle') },
             h('style', null, CSS),
@@ -838,14 +885,41 @@ window.__ModuleLoader__.load({
                     })
                   },
                 }, alpha.phase === 'checking' ? t('alphaChecking') : t('alphaCheck')),
-                newer ? h('button', {
+                installable ? h('button', {
                   type: 'button', className: 'duc-button duc-button-primary', disabled: busy,
                   onClick: () => {
-                    void endpoint('alphaAsk', {}).then((next) => {
+                    void endpoint('alphaAsk', { version: selected.version }).then((next) => {
                       if (next && typeof next === 'object') store.set(next)
                     }).catch(() => {})
                   },
-                }, alpha.phase === 'error' ? t('alphaRetry') : t('alphaDownload', { version: alpha.latest.version })) : null)),
+                }, alpha.phase === 'error' ? t('alphaRetry') : t('alphaInstallSelected')) : null)),
+            h('div', { className: 'duc-field duc-alpha-picker' },
+              h('span', { className: 'duc-label' }, t('alphaSelect')),
+              h('select', {
+                className: 'duc-select',
+                'aria-label': t('alphaSelect'),
+                disabled: busy || catalog.length === 0,
+                value: selected?.version ?? '',
+                onChange: (event) => {
+                  const version = event.target.value
+                  void endpoint('alphaSelect', { version }).then((next) => {
+                    if (next && typeof next === 'object') store.set(next)
+                  }).catch((error) => {
+                    const current = store.get()
+                    store.set({ ...current, alpha: { ...(current.alpha ?? {}), error: { code: 'remote', detail: describe(error) } } })
+                  })
+                },
+              },
+              catalog.length === 0
+                ? h('option', { value: '' }, t('alphaNoVersions'))
+                : catalog.map((item) => h('option', { key: item.version, value: item.version }, [
+                  item.version,
+                  ' · ',
+                  alphaKindLabel(item.kind),
+                  ' · ',
+                  alphaSourceShort(item.source),
+                  item.version === alpha.currentVersion ? ` · ${t('alphaInstalled')}` : '',
+                ].join(''))))),
             h('div', { className: 'duc-advanced' },
               h('label', { className: 'duc-check' },
                 h('input', {
@@ -896,10 +970,11 @@ window.__ModuleLoader__.load({
         function AlphaPrompt() {
           const snap = useSyncExternalStore(store.subscribe, store.get)
           const alpha = snap.alpha
+          const target = alpha?.selected ?? alpha?.latest
           const [armHidden, setArmHidden] = useState(false)
           const primary = useRef(null)
-          const confirming = alpha?.applicable === true && alpha.enabled === true
-            && alpha.prompt === true && alpha.phase === 'available' && typeof alpha.latest?.version === 'string'
+          const confirming = alpha?.applicable === true
+            && alpha.prompt === true && alpha.phase === 'available' && typeof target?.version === 'string'
           const working = alpha?.phase === 'downloading' || alpha?.phase === 'verifying'
           const armed = alpha?.applicable === true && alpha.phase === 'armed'
             && alpha.handoff !== null && typeof alpha.handoff === 'object' && armHidden !== true
@@ -937,14 +1012,15 @@ window.__ModuleLoader__.load({
             ? t('alphaArmedBody')
             : working
               ? t('alphaWorkingBody')
-              : t(alpha.latest?.source === 'github'
+              : t(target?.source === 'github'
                 ? 'alphaConfirmBodyGithub'
-                : alpha.latest?.source === 'official' ? 'alphaConfirmBodyOfficial' : 'alphaConfirmBodyUnknown', facts)
+                : target?.source === 'official' ? 'alphaConfirmBodyOfficial' : 'alphaConfirmBodyUnknown', facts)
           return h('div', { className: 'duc-card', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'duc-alpha-title' },
             h('style', null, CSS),
             h('h2', { className: 'duc-card-title', id: 'duc-alpha-title' }, title),
             h('p', { className: 'duc-card-body' }, body),
-            !working && alpha.latest?.source === 'github' && !armed
+            confirming && alpha.older === true ? h('p', { className: 'duc-warn', role: 'status' }, t('alphaOlderWarning', facts)) : null,
+            !working && target?.source === 'github' && !armed
               ? h('p', { className: 'duc-meta' }, t('alphaUnsigned'))
               : null,
             confirming && alpha.error ? h('p', { className: 'duc-error', role: 'alert' }, alphaErrorText(alpha.error)) : null,
@@ -964,7 +1040,7 @@ window.__ModuleLoader__.load({
               confirming ? h('button', {
                 type: 'button', className: 'duc-button',
                 onClick: () => {
-                  void endpoint('alphaDismiss', { version: alpha.latest.version }).then((next) => {
+                  void endpoint('alphaDismiss', { version: target.version }).then((next) => {
                     if (next && typeof next === 'object') store.set(next)
                   }).catch(() => {})
                 },
@@ -972,14 +1048,14 @@ window.__ModuleLoader__.load({
               confirming ? h('button', {
                 type: 'button', className: 'duc-button duc-button-primary', ref: primary,
                 onClick: () => {
-                  void endpoint('alphaDownload', { version: alpha.latest.version }).then((next) => {
+                  void endpoint('alphaDownload', { version: target.version }).then((next) => {
                     if (next && typeof next === 'object') store.set(next)
                   }).catch((error) => {
                     const current = store.get()
                     store.set({ ...current, alpha: { ...(current.alpha ?? {}), phase: 'error', prompt: false, error: { code: 'remote', detail: describe(error) } } })
                   })
                 },
-              }, t('alphaDownload', { version: alpha.latest.version })) : null))
+              }, t('alphaDownload', { version: target.version })) : null))
         }
 
         ctx.effect(() => disposeLocale, 'dsh-update-checker: locale')

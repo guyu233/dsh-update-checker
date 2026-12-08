@@ -17,6 +17,7 @@ Object.defineProperty(process, 'execPath', { value: join(install, 'DeepSeek Harn
 
 const { readDesktop, clearDesktopCache } = await import('../lib/config.js')
 const { alphaSnapshot } = await import('../lib/view.js')
+const { runtime } = await import('../lib/core.js')
 
 async function writeJson(file, value) {
   await mkdir(dirname(file), { recursive: true })
@@ -70,8 +71,60 @@ test('alpha/rc is available from an identified desktop even when the stable feed
   const facts = { applicable: false, identified: true, currentVersion: '0.2.3-alpha.4', channel: 'stable', feedUrl: null, installDir: 'C:\\Program Files\\DeepSeek Harness', reason: 'feed' }
   const state = { alpha: { handoff: null, latest: null, lastCheckedAt: null, dismissedVersion: null } }
   const settings = { enabled: false, deleteInstaller: false, cadence: 'launch', proxy: { mode: 'system', url: '' } }
+  runtime.alphaView = {
+    phase: 'current',
+    latest: null,
+    selected: null,
+    catalog: [],
+    error: null,
+    prompt: false,
+    progress: null,
+  }
   const alpha = alphaSnapshot(facts, state, settings)
   assert.equal(alpha.applicable, true)
   assert.equal(alpha.currentVersion, '0.2.3-alpha.4')
+  assert.equal(alpha.phase, 'current')
+})
+
+test('the picker exposes every catalog entry and permits an older selected version', () => {
+  const facts = { applicable: false, identified: true, currentVersion: '0.2.3-alpha.4', channel: 'stable', feedUrl: null, installDir: 'C:\\Program Files\\DeepSeek Harness', reason: 'feed' }
+  const state = { alpha: { handoff: null, latest: null, lastCheckedAt: null, dismissedVersion: null } }
+  const settings = { enabled: false, deleteInstaller: false, cadence: 'launch', proxy: { mode: 'system', url: '' } }
+  const current = { version: '0.2.3-alpha.4', source: 'github', size: 100, kind: 'alpha', url: 'https://example.invalid/alpha.exe' }
+  const older = { version: '0.2.2-rc.5', source: 'official', size: 200, kind: 'rc', url: 'https://example.invalid/rc.exe' }
+  runtime.alphaView = {
+    phase: 'available',
+    latest: current,
+    selected: older,
+    catalog: [current, older],
+    error: null,
+    prompt: false,
+    progress: null,
+  }
+  const alpha = alphaSnapshot(facts, state, settings)
+  assert.equal(alpha.catalog.length, 2)
+  assert.equal('url' in alpha.catalog[0], false)
+  assert.equal(alpha.selected.version, '0.2.2-rc.5')
+  assert.equal(alpha.installable, true)
+  assert.equal(alpha.older, true)
+  assert.equal(alpha.phase, 'available')
+})
+
+test('an empty catalog never offers a remembered installer before the first check', () => {
+  const facts = { applicable: false, identified: true, currentVersion: '0.2.3-alpha.4', channel: 'stable', feedUrl: null, installDir: 'C:\\Program Files\\DeepSeek Harness', reason: 'feed' }
+  const state = {
+    alpha: {
+      handoff: null,
+      latest: { version: '0.2.2-rc.5', source: 'official', size: 200, kind: 'rc' },
+      lastCheckedAt: null,
+      dismissedVersion: null,
+    },
+  }
+  const settings = { enabled: false, deleteInstaller: false, cadence: 'launch', proxy: { mode: 'system', url: '' } }
+  runtime.alphaView = { phase: 'idle', latest: null, selected: null, catalog: [], error: null, prompt: false, progress: null }
+  const alpha = alphaSnapshot(facts, state, settings)
+  assert.equal(alpha.selected, null)
+  assert.equal(alpha.installable, false)
   assert.equal(alpha.phase, 'idle')
+  assert.equal(alpha.latest.version, '0.2.2-rc.5')
 })

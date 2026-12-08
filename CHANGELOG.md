@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.6.0 — 2026-12-08
+
+### Added
+
+- **DSH version installers** replaces the newest-only Alpha/RC row. The catalog is built from every version tag in both the official and user repositories, plus any version announced by the official feed, and keeps every entry that has a real installer: formal, rc, alpha, and other builds.
+- A version dropdown shows version, kind, source, and an **installed** marker. **Check now**, selecting a version, and installing work with automatic monitoring switched off.
+- `alphaSelect` endpoint changes the selected catalog version without downloading.
+- Each entry is labelled **official** or **unofficial (GitHub)**. The official bin directory is probed first; a version is downloaded from the user's GitHub releases only when the official path does not exist, and the confirmation card repeats the unofficial label and the unsigned-build warning.
+- Installing a version older than the current build is allowed and shows an explicit downgrade warning.
+- `resolveInstaller()` re-resolves the exact selected version before download.
+
+### Changed
+
+- `alphaDownload` and `alphaAsk` take a specific catalog version instead of the newest version. `alphaDismiss` defaults to the selected version.
+- Public snapshots expose `catalog` and `selected`; installer URLs stay host-only.
+- The confirmation card title is **DSH version installers**; the monitoring switch no longer gates manual checks or selection.
+- Version discovery no longer caps candidates at eight or filters to versions newer than the installed build. Tags without any installer are omitted.
+- At `0.2.3-alpha.4`, the live catalog resolved to 16 installers: 15 official rc/alpha builds plus the GitHub-hosted `0.2.3-alpha.4`. The official channel has no formal release yet, so no formal entry appears at that moment; formal releases are supported through the root and `stable/` paths when they are published.
+
+### Compatibility
+
+- New endpoint: `alphaSelect`. Existing endpoints keep their names but `alphaDownload` and `alphaAsk` now expect a `version` from the catalog.
+- The UI keeps the same settings row position. English and Chinese labels cover the new picker; other locale tables fall back to English for the new keys.
+- The plugin version is `0.6.0`. No new runtime dependencies.
+
 ## 0.5.0 — 2026-12-08
 
 ### Changed

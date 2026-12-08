@@ -5,16 +5,19 @@ import {
   OWN_RELEASES,
   UPSTREAM_REPO,
   collectPrereleaseVersions,
+  collectVersions,
   installerMatchesVersion,
   isPrereleaseVersion,
   newerPrereleases,
   officialInstallerName,
   officialInstallerUrl,
+  officialInstallerUrls,
   ownAssetsPageUrl,
   ownInstallerName,
   ownInstallerUrl,
   parseOwnAssets,
   parseTagRefs,
+  releaseKind,
   versionOfInstaller,
   versionOfTag,
 } from '../lib/versions.js'
@@ -68,6 +71,32 @@ test('collectPrereleaseVersions merges both repositories and sorts newest first'
     '0.2.3-alpha.3',
     '0.2.3-alpha.2',
     '0.2.2-rc.5',
+  ])
+})
+
+test('collectVersions keeps formal releases as well as prereleases', () => {
+  const upstream = [
+    'a\trefs/tags/dsh-v0.2.3-alpha.2',
+    'b\trefs/tags/dsh-v0.2.3',
+    'c\trefs/tags/dsh-v0.2.2-rc.5',
+    'd\trefs/tags/dsh-v0.2.3^{}',
+  ].join('\n')
+  assert.deepEqual(collectVersions([upstream]), ['0.2.3', '0.2.3-alpha.2', '0.2.2-rc.5'])
+})
+
+test('releaseKind separates formal, rc, alpha, and other builds', () => {
+  assert.equal(releaseKind('0.2.3'), 'stable')
+  assert.equal(releaseKind('0.2.2-rc.5'), 'rc')
+  assert.equal(releaseKind('0.2.3-alpha.4'), 'alpha')
+  assert.equal(releaseKind('0.2.3-beta.1'), 'other')
+  assert.equal(releaseKind('nonsense'), null)
+})
+
+test('officialInstallerUrls adds the stable subdirectory for a formal release', () => {
+  assert.deepEqual(officialInstallerUrls('0.2.3-alpha.4'), [officialInstallerUrl('0.2.3-alpha.4')])
+  assert.deepEqual(officialInstallerUrls('0.2.3'), [
+    officialInstallerUrl('0.2.3'),
+    `${OFFICIAL_BASE}stable/${officialInstallerName('0.2.3')}`,
   ])
 })
 

@@ -36,7 +36,7 @@ test('sameDigest requires identical base64 digests', () => {
   assert.equal(sameDigest('AAAA', 'AAA'), false)
 })
 
-test('renderReport names the channel, versions, and pre-release state', () => {
+test('renderReport names the channel, versions, and installer picker state', () => {
   const report = renderReport({
     applicable: true,
     channel: 'nightly',
@@ -48,7 +48,11 @@ test('renderReport names the channel, versions, and pre-release state', () => {
     alpha: {
       enabled: true,
       phase: 'available',
-      latest: { version: '0.2.3-alpha.4', source: 'github' },
+      selected: { version: '0.2.3-alpha.4', source: 'github', kind: 'alpha' },
+      catalog: [
+        { version: '0.2.3-alpha.4', source: 'github', kind: 'alpha' },
+        { version: '0.2.2-rc.5', source: 'official', kind: 'rc' },
+      ],
       advanced: { proxyMode: 'custom', proxyUrl: 'http://127.0.0.1:7890' },
     },
   })
@@ -56,9 +60,10 @@ test('renderReport names the channel, versions, and pre-release state', () => {
   assert.match(report, /installed: 0\.2\.2-rc\.5/)
   assert.match(report, /upstream: 0\.2\.3/)
   assert.match(report, /stagingPercentage: 10/)
-  assert.match(report, /pre-release monitoring: on/)
+  assert.match(report, /installer picker monitoring: on/)
   assert.match(report, /download proxy: custom \(http:\/\/127\.0\.0\.1:7890\)/)
-  assert.match(report, /0\.2\.3-alpha\.4 \(github\)/)
+  assert.match(report, /0\.2\.3-alpha\.4 \(alpha · github, unofficial\)/)
+  assert.match(report, /0\.2\.2-rc\.5 \(rc; official\)/)
   assert.match(report, /cannot download or install/)
 })
 

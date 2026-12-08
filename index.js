@@ -12,10 +12,10 @@
  *
  *   core       constants, runtime, error shape, time checks, and paths
  *   config     proxy rules, profile settings, durable state, and desktop facts
- *   versions   feed parsing, version comparison, and alpha/rc release helpers
+ *   versions   feed parsing, version comparison, and version catalog helpers
  *   network    dedicated Electron session and git
  *   installer  download, size/digest checks, Authenticode, and the detached waiter
- *   flows      stable update and pre-release discovery, download, and hand-off
+ *   flows      stable update and version catalog discovery, download, and hand-off
  *   view       the client-facing snapshot
  *   api        report, agent tool, and dispatch service
  *
