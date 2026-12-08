@@ -7,36 +7,26 @@
  * Download and install run only after the user confirms in the desktop UI.
  * There is no agent tool that can start the installer.
  *
- * The host half is assembled here; the flow itself lives in `lib/`:
+ * The host half is assembled here; the flow itself lives in eight domain
+ * modules under `lib/`:
  *
- *   constants  shared timeouts and the package name
- *   runtime    mutable state for this loaded copy of the plugin
- *   paths      data directory and desktop shell paths
- *   state      durable state.json
- *   desktop    installed version, channel, and feed URL
- *   settings   profile reads and writes
- *   feed       pure feed parsing, version comparison, release selection
- *   http       Electron net.fetch bridge with a Node fetch fallback
+ *   core       constants, runtime, error shape, time checks, and paths
+ *   config     proxy rules, profile settings, durable state, and desktop facts
+ *   versions   feed parsing, version comparison, and alpha/rc release helpers
+ *   network    dedicated Electron session and git
  *   installer  download, size/digest checks, Authenticode, and the detached waiter
- *   update     the upstream update flow
- *   releases   pure alpha/rc channel URLs, file names, and release-page parsing
- *   git        `git ls-remote` for tag discovery
- *   alpha-run  pre-release installer discovery, download, and hand-off
- *   view       the public snapshot
- *   service    the typert dispatch service
- *   tool       the `dsh_update_check` agent tool
+ *   flows      stable update and pre-release discovery, download, and hand-off
+ *   view       the client-facing snapshot
+ *   api        report, agent tool, and dispatch service
  *
  * @module dsh-update-checker
  */
 
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { describe } from './lib/errors.js'
-import { runtime } from './lib/runtime.js'
-import { createUpdateDispatch } from './lib/service.js'
-import { registerUpdateTool } from './lib/tool.js'
-import { considerAuto } from './lib/update.js'
-import { considerAlphaAuto, settleAlpha } from './lib/alpha-run.js'
+import { describe, runtime } from './lib/core.js'
+import { createUpdateDispatch, registerUpdateTool } from './lib/api.js'
+import { considerAlphaAuto, considerAuto, settleAlpha } from './lib/flows.js'
 
 /**
  * Load a DSH package this plugin extends. A linked directory install keeps its own
@@ -102,18 +92,31 @@ export function apply(ctx, config) {
   }, 'dsh-update-checker: release the host context')
 
   ctx.effect(() => {
-    const timer = setTimeout(() => {
+    const first = setTimeout(() => {
       void settleAlpha()
     }, 2000)
-    return () => clearTimeout(timer)
+    const interval = setInterval(() => {
+      if (runtime.view?.handoff || runtime.view?.alpha?.handoff) void settleAlpha()
+    }, 30_000)
+    return () => {
+      clearTimeout(first)
+      clearInterval(interval)
+    }
   }, 'dsh-update-checker: settle the previous pre-release hand-off')
 
   ctx.effect(() => {
-    const timer = setTimeout(() => {
+    const first = setTimeout(() => {
       void considerAuto()
       void considerAlphaAuto()
     }, 8000)
-    return () => clearTimeout(timer)
+    const interval = setInterval(() => {
+      void considerAuto()
+      void considerAlphaAuto()
+    }, 30 * 60 * 1000)
+    return () => {
+      clearTimeout(first)
+      clearInterval(interval)
+    }
   }, 'dsh-update-checker: automatic upstream check')
 
   ctx.effect(() => {

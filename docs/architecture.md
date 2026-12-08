@@ -9,39 +9,38 @@ The client is a single file loaded by `window.__ModuleLoader__.load`. It cannot 
 
 ## Module graph
 
+The host is nine files under `lib/`, grouped by domain. `index.js` wires them together and owns the only timers.
+
 ```
 index.js
-├── lib/service.js        dispatch endpoints
-│   ├── lib/view.js       public snapshot
-│   │   ├── lib/desktop.js
-│   │   ├── lib/state.js
-│   │   ├── lib/settings.js
-│   │   └── lib/time.js
-│   ├── lib/update.js     update flow
-│   │   ├── lib/installer.js
-│   │   │   ├── lib/http.js
-│   │   │   │   ├── lib/proxy.js
-│   │   │   │   └── lib/settings.js
-│   │   │   └── lib/feed.js
-│   │   └── lib/settings.js
-│   ├── lib/alpha-run.js  pre-release flow
-│   │   ├── lib/releases.js
-│   │   └── lib/git.js
-│   └── lib/settings.js
-├── lib/tool.js           dsh_update_check
-├── lib/update.js         automatic update check
-└── lib/alpha-run.js      automatic pre-release check, settle
+├── lib/core.js          constants · error shape · time · paths · runtime
+├── lib/config.js        proxy · settings · cached state · cached desktop facts
+├── lib/versions.js      feed · version comparison · alpha/rc release helpers
+├── lib/network.js       Electron session fetch · git
+├── lib/installer.js     download · size/digest · Authenticode · detached waiter
+├── lib/flows.js         stable update · alpha/rc discovery, download, settle
+├── lib/view.js          public snapshot
+└── lib/api.js           report · dsh_update_check · dispatch service
 ```
 
-Every module below `view` is a leaf or depends only on leaves. There are no cycles: `view` reads state and settings but never starts a flow; `update` and `alpha-run` call `view` to publish, never the other way around.
+`core`, `config`, `versions`, `network`, and `view` do not start flows. `flows` calls `installer` and `network`, then `view` to publish; `api` calls `flows` and `view`. There are no cycles.
 
 `lib/typert.host.js` is separate: the typert loader imports it directly with a file URL, so it must stay free of bare-package imports. It only declares the argument and result codecs.
 
+## Runtime cost
+
+The client polls `status` and `alphaStatus`; both are read-only snapshots. The host does not start a check or settle a hand-off from a status call.
+
+- `index.js` schedules the launch checks, one 30-minute interval for cadence and pre-release checks, and one 2-second timeout plus 30-second interval to settle a hand-off (the interval is a no-op unless a hand-off is visible). Those are the only automatic triggers.
+- `readSettings()` reads one profile entry and returns cadence, the pre-release switch, installer cleanup, and proxy together. Snapshots use that result instead of three separate profile reads.
+- `readState()` and `readDesktop()` cache their result for 30 seconds. A state write refreshes the cache immediately; a desktop fact is immutable for a running shell, so a short cache only removes duplicate reads.
+- The client polls every 12 seconds at rest, 30 seconds while the document is hidden, 1 second while a check is running, and 400 ms only during a transfer.
+
 ## Update flow
 
-1. `service.status()` is polled by the client (`5 s`, or `400 ms` during a transfer). It calls `considerAuto()`, `considerAlphaAuto()`, `settleAlpha()`, then `publish()`.
+1. `service.status()` is polled by the client. It is a read-only snapshot: one `readSettings()`, then `publish()`. A separate 30-second interval in `index.js` calls `considerAuto()` and `considerAlphaAuto()`; `status` no longer starts either check.
 2. `considerAuto()` reads the packaged desktop facts. The row is applicable only when `process.platform === 'win32'`, `resources/app.asar/package.json` exists, `resources/app-update.yml` carries an HTTPS feed URL, and the selected channel is `nightly`. The selected channel comes from `%APPDATA%/@deepseek-ai/dsh-desktop/desktop/settings.json` (`updates.channel`), falling back to `dshDesktopUpdateChannel` in the manifest.
-3. `doCheck()` builds the channel document URL (`nightly.yml`, `stable.yml`, or `latest.yml`), fetches it with a 20 s deadline, parses it with the dependency-free reader in `lib/feed.js`, and selects the `.exe` entry.
+3. `doCheck()` builds the channel document URL (`nightly.yml`, `stable.yml`, or `latest.yml`), fetches it with a 20 s deadline, parses it with the dependency-free reader in `lib/versions.js`, and selects the `.exe` entry.
 4. `selectRelease()` resolves the relative installer URL and refuses a URL that is not HTTPS or not on the feed host. The version is compared with `isNewerVersion()`; `stagingPercentage` is copied into the snapshot and otherwise ignored.
 5. A newer version sets `phase: 'available'` and `prompt: true` unless that version was dismissed. A manual check reopens a dismissed prompt.
 6. `service.update({version})` re-reads the feed, refuses a changed version (`busy`), and calls `downloadVerified()`:
@@ -57,7 +56,7 @@ The installer path never crosses the wire. The client sees only the version, siz
 
 ## Alpha / RC flow
 
-1. `service.alphaCheck()` runs `git ls-remote --tags` against both `https://github.com/deepseek-ai/deepseek-harness.git` and `https://github.com/guyu233/deepseek-harness.git` (30 s deadline, no credential prompt). `lib/releases.js` drops peeled refs, keeps only `-alpha.N` and `-rc.N`, merges duplicates, and sorts by semantic version.
+1. `service.alphaCheck()` runs `git ls-remote --tags` against both `https://github.com/deepseek-ai/deepseek-harness.git` and `https://github.com/guyu233/deepseek-harness.git` (30 s deadline, no credential prompt). `lib/versions.js` drops peeled refs, keeps only `-alpha.N` and `-rc.N`, merges duplicates, and sorts by semantic version.
 2. `newerPrereleases()` keeps at most eight versions newer than the installed build. For each candidate, `probeInstaller()` sends a HEAD request to the official URL first and the user's GitHub URL second. A 404/403/410 means "not in this channel"; a 200/206 returns `Content-Length`. The first hit wins, so the official channel wins whenever it has the same version.
 3. `findOwnInstaller()` reads the release's `expanded_assets` page for the exact asset name and `sha256`, then probes that asset URL. If the page layout changes, it falls back to `deepseek-harness-<version>-win-x64-unsigned.exe`. Only the version is compared; `-unsigned` and other build suffixes are ignored.
 4. A newer installer sets `phase: 'available'`, `latest: {version, source, size}`, and `prompt: true` unless the version was dismissed. `source` is `official` or `github`.
@@ -65,7 +64,7 @@ The installer path never crosses the wire. The client sees only the version, siz
    - Official installers run the same `verifySignature()` as stable: `Status: Valid` and a signer subject containing `DeepSeek`.
    - GitHub builds are unsigned. When the page supplied a SHA-256, `downloadFile()` computes SHA-256 and refuses a mismatch. When the page was unreadable, only the size is enforced; the confirmation warns that the build is unsigned.
 6. `armInstaller(..., 'alpha')` writes `alpha-install.log` and `state.alpha.handoff` with its own pid, version, source, and log. It starts the same detached waiter as the stable flow, so the two hand-off slots never overwrite each other. The UI then shows `phase: 'armed'` with the quit-from-tray card.
-7. `settleAlpha()` runs two seconds after activation and on every status call:
+7. `settleAlpha()` runs two seconds after activation and then every 30 seconds from `index.js`; it is no longer tied to a status poll. It:
    - installed version caught up → clear the hand-off, optionally delete `alpha-installer.exe`, and set `phase: 'current'`;
    - installed version still older and the waiter is gone → clear the stale hand-off, delete the failed installer, and return `phase: 'available'` so the version can be downloaded again;
    - waiter still alive → leave the hand-off alone and suppress automatic checks.
@@ -74,9 +73,9 @@ No source tree is cloned, no workspace is registered, and no build session is op
 
 ## Download proxy
 
-`lib/proxy.js` owns the only accepted shapes: `system` or `custom`, and for custom a `scheme://host:port` address with no credentials. A missing scheme is normalized to `http://`; `http`, `https`, `socks4`, and `socks5` are accepted.
+`lib/config.js` owns the only accepted shapes: `system` or `custom`, and for custom a `scheme://host:port` address with no credentials. A missing scheme is normalized to `http://`; `http`, `https`, `socks4`, and `socks5` are accepted.
 
-`lib/http.js` creates one in-memory Electron session (`dsh-update-checker-network`) and calls `session.setProxy()` before the first request after a setting change:
+`lib/network.js` creates one in-memory Electron session (`dsh-update-checker-network`) and calls `session.setProxy()` before the first request after a setting change:
 
 - `system` → `{ mode: 'system' }`, so Chromium follows the Windows configuration.
 - `custom` → `{ mode: 'fixed_servers', proxyRules: '<normalized address>' }`.
@@ -89,14 +88,14 @@ The session is closed with `closeAllConnections()` after a switch, so pooled soc
 
 | Endpoint | Purpose |
 | --- | --- |
-| `status` | Snapshot; may start the automatic update and alpha checks and settle a finished hand-off. |
+| `status` | Read-only snapshot. Automatic checks are owned by the host timers, not by this call. |
 | `check` | Update check; `{manual: true}` reopens a skipped version. |
 | `setCadence` | `launch`, `daily`, or `off`. |
 | `dismiss` | Stop offering a version. |
 | `later` | Close the prompt without dismissing. |
 | `ask` | Reopen the confirmation without downloading. |
 | `update` | Download, verify, and arm the installer for the confirmed version. |
-| `alphaStatus` | Snapshot; may start the automatic pre-release check and settle a finished install. |
+| `alphaStatus` | Read-only snapshot. The pre-release timer owns the automatic check and settle. |
 | `alphaCheck` | Tag and installer check; `{manual: true}` reopens a skipped version. |
 | `alphaConfig` | Save the monitoring switch, post-install cleanup choice, and download proxy. |
 | `alphaDownload` | Download, verify, and arm the installer for the confirmed version. |
@@ -124,7 +123,7 @@ Every method returns the same public snapshot shape. Errors are `{ code, detail 
 }
 ```
 
-`readState()` treats a missing, unreadable, or malformed file as empty. `writeState()` writes a pid-suffixed temporary file and renames it. The file is small; there is no lock, and the desktop normally has a single process touching it.
+`readState()` treats a missing, unreadable, or malformed file as empty and caches the normalized document for 30 seconds. `writeState()` writes a pid-suffixed temporary file, renames it, and refreshes the cache. The file is small; there is no lock, and the desktop normally has a single process touching it.
 
 The installer, its partial file, and the waiter log live beside `state.json`.
 
@@ -144,6 +143,7 @@ The installer, its partial file, and the waiter log live beside `state.json`.
 
 `npm test` runs `node --test` with `test/support/register.mjs`, which redirects the three desktop packages to stubs:
 
+- `test/config.test.js` — combined settings read and the state cache; no duplicate profile or file reads.
 - `test/feed.test.js` — feed parsing, channel URLs, URL guards, release selection, version precedence.
 - `test/releases.test.js` — tag merging, prerelease filtering, installer-name version parsing, channel URLs, release-page asset/digest parsing.
 - `test/installer.test.js` — streaming download, progress, size and digest failures, partial-file cleanup.

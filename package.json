@@ -1,8 +1,8 @@
 {
   "name": "dsh-update-checker",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
-  "description": "Adds a Check for updates row under the Desktop update channel: reads the newest installer straight from the upstream feed (ignoring staged rollout), checks once per launch or once a day, and downloads, verifies and installs only after the user confirms. It also watches alpha and rc tags and downloads the installer directly from the official bin directory or the user's GitHub releases, preferring the official channel when both carry the same version. Download requests can follow the Windows system proxy or use one explicit HTTP/HTTPS/SOCKS proxy.",
+  "description": "Adds a compact Check for updates row under the Desktop update channel: reads the newest installer straight from the upstream feed (ignoring staged rollout), checks once per launch or once a day, and downloads, verifies and installs only after the user confirms. It also watches alpha and rc tags and downloads the installer directly from the official bin directory or the user's GitHub releases, preferring the official channel when both carry the same version. Download requests can follow the Windows system proxy or use one explicit HTTP/HTTPS/SOCKS proxy.",
   "engines": {
     "dsh": "^0.2.3-alpha.2"
   },
@@ -18,7 +18,7 @@
   },
   "scripts": {
     "check": "node scripts/check.mjs",
-    "test": "node --import ./test/support/register.mjs --test test/feed.test.js test/installer.test.js test/load.test.js test/proxy.test.js test/releases.test.js test/support.test.js",
+    "test": "node --import ./test/support/register.mjs --test test/config.test.js test/feed.test.js test/installer.test.js test/load.test.js test/proxy.test.js test/releases.test.js test/support.test.js",
     "prepack": "npm run check && npm test"
   },
   "exports": {

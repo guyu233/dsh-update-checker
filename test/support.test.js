@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { asError, describe } from '../lib/errors.js'
+import { asError, checkedRecently, describe, processAlive } from '../lib/core.js'
 import { sameDigest } from '../lib/installer.js'
-import { renderReport } from '../lib/report.js'
-import { checkedRecently, processAlive } from '../lib/time.js'
+import { renderReport } from '../lib/api.js'
 
 test('describe returns a single readable line', () => {
   assert.equal(describe(new Error('boom')), 'boom')

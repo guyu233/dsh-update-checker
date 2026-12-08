@@ -9,7 +9,7 @@ import {
   parseYamlMapping,
   resolveFeedFileUrl,
   selectRelease,
-} from '../lib/feed.js'
+} from '../lib/versions.js'
 
 const FEED_URL = 'https://download.deepseek.com/dsh-desk/feeds/win-x64/'
 

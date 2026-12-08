@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0 — 2026-12-08
+
+### Changed
+
+- Consolidated the host from 21 `lib/` modules to nine domain modules: `core`, `config`, `versions`, `network`, `installer`, `flows`, `view`, and `api`, plus the build-time `typert.host.js`.
+- `status` and `alphaStatus` are now read-only snapshots. Automatic update checks, pre-release checks, and hand-off settlement are owned by the host timers instead of every client poll.
+- Settings are read once per snapshot through `readSettings()`; state and desktop facts are cached for 30 seconds, and a state write refreshes its cache immediately.
+- The client polls every 12 seconds at rest, 30 seconds while the document is hidden, 1 second during a check, and 400 ms only during a transfer.
+- The pre-release switch and a non-`off` cadence now trigger an immediate check when saved, instead of waiting for the next timer tick.
+- Updated README, architecture notes, JSDoc module grouping, and test imports for the new layout.
+
+### Compatibility
+
+- No endpoint, setting, proxy, installer, locale, or agent-tool behavior changed.
+- The package has no new runtime dependencies and is smaller than 0.4.0.
+- The plugin version is `0.5.0`.
+
 ## 0.4.0 — 2026-12-08
 
 ### Added

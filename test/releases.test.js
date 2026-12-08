@@ -17,7 +17,7 @@ import {
   parseTagRefs,
   versionOfInstaller,
   versionOfTag,
-} from '../lib/releases.js'
+} from '../lib/versions.js'
 
 test('versionOfTag strips both tag prefixes', () => {
   assert.equal(versionOfTag('dsh-v0.2.3-alpha.2'), '0.2.3-alpha.2')

@@ -990,7 +990,9 @@ window.__ModuleLoader__.load({
               const alphaPhase = current.alpha?.phase
               const active = phase === 'downloading' || phase === 'verifying'
                 || alphaPhase === 'downloading' || alphaPhase === 'verifying'
-              timer = setTimeout(tick, active ? 400 : 5000)
+              const checking = phase === 'checking' || alphaPhase === 'checking'
+              const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden'
+              timer = setTimeout(tick, active ? 400 : checking ? 1000 : hidden ? 30_000 : 12_000)
             })
           }
           timer = setTimeout(tick, 600)

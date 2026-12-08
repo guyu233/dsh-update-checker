@@ -60,34 +60,32 @@ It cannot download or install. Those actions stay in the settings UI, where the 
 
 ## Project layout
 
+The host is deliberately compact: nine files under `lib/`, one responsibility per file, and no runtime dependencies.
+
 | Path | Purpose |
 | --- | --- |
-| `index.js` | Host entry: loads the desktop packages, declares `Config`, registers the tool and the dispatch service, schedules the launch checks. |
+| `index.js` | Host entry: declares `Config`, registers the tool and dispatch service, owns the launch and periodic timers. |
 | `client.js` | Client half: settings rows, confirmation cards, and eight locale tables. |
-| `lib/feed.js` | Dependency-free electron-builder YAML reader, version comparison, channel URL, installer URL guard, release selection. |
-| `lib/releases.js` | Pure alpha/rc helpers: tag parsing, channel URLs, installer-name version parsing, release-page asset and SHA-256 parsing. |
-| `lib/update.js` | Update flow: feed check, automatic cadence, confirmed download and hand-off. |
+| `lib/core.js` | Constants, runtime state, error shape, time checks, and filesystem paths. |
+| `lib/config.js` | Proxy validation, profile settings, cached durable state, and cached desktop facts. |
+| `lib/versions.js` | Dependency-free electron-builder YAML reader, version comparison, feed selection, and alpha/rc release helpers. |
+| `lib/network.js` | Dedicated Electron session with system/custom proxy handling, plus timeout-bounded git. |
 | `lib/installer.js` | Streaming download with size/digest checks, Authenticode, and the detached install waiter. |
-| `lib/alpha-run.js` | Pre-release flow: tag discovery, official-first probing, GitHub asset resolution, download and hand-off. |
-| `lib/git.js` | Timeout-bounded `git ls-remote` for tag discovery. |
+| `lib/flows.js` | Stable update and pre-release discovery, download, and hand-off. |
 | `lib/view.js` | Public snapshot for the client and the agent tool. |
-| `lib/service.js` | Typert dispatch endpoints consumed by `client.js`. |
-| `lib/tool.js` | Registration of `dsh_update_check`. |
-| `lib/settings.js` | Profile reads and writes for cadence, the pre-release switch, installer cleanup, and the download proxy. |
-| `lib/state.js` | Durable `state.json` under the plugin data directory. |
-| `lib/desktop.js` | Installed version, selected channel, and feed URL from the packaged shell. |
-| `lib/paths.js` | Data directory and desktop shell paths. |
-| `lib/runtime.js` | Mutable state for this loaded copy of the plugin. |
-| `lib/constants.js` | Shared timeouts, byte limits, and the package name. |
-| `lib/errors.js` | One-line messages and the client error codes. |
-| `lib/http.js` | Electron dedicated-session `fetch` bridge with system/custom proxy handling and a Node `fetch` fallback. |
-| `lib/proxy.js` | Pure proxy mode and address validation shared by settings, Electron, and git. |
-| `lib/report.js` | Text report for the agent tool. |
+| `lib/api.js` | Text report, `dsh_update_check` registration, and typert dispatch endpoints. |
 | `lib/typert.host.js` | Build-time typert contract. It must not import bare packages. |
 | `locale/` | Plugin metadata translations (`en.json`, `zh.json`). |
-| `docs/architecture.md` | Module graph, data flow, endpoints, and state shapes. |
+| `docs/architecture.md` | Module graph, data flow, endpoints, state shapes, and the performance contract. |
 | `test/` | `node:test` suite and stubs for the three desktop packages. |
 | `scripts/check.mjs` | Syntax check for every JavaScript file and package `files` validation. |
+
+### Why it stays small
+
+- Modules are grouped by domain, not by layer. Related reads, writes, validations, and flows live together, so a change touches one file.
+- A snapshot status never starts network work. Automatic checks are owned by two timers in `index.js`; the client polling endpoint is read-only.
+- Settings are read once per snapshot. State and desktop facts are cached for 30 seconds and writes refresh the cache, so polling does not re-read the same files every few seconds.
+- The client polls every 12 seconds at rest (30 while the page is hidden), 1 second while a check runs, and 400 ms only during a transfer.
 
 ## Development
 

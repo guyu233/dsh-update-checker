@@ -7,10 +7,10 @@ import {
   normalizeProxyMode,
   normalizeProxyUrl,
   validProxyMode,
-} from '../lib/proxy.js'
-import { httpFetch } from '../lib/http.js'
-import { runtime } from '../lib/runtime.js'
-import { saveAlphaConfig } from '../lib/settings.js'
+} from '../lib/config.js'
+import { httpFetch } from '../lib/network.js'
+import { runtime } from '../lib/core.js'
+import { saveAlphaConfig } from '../lib/config.js'
 
 test('proxy mode accepts the two supported values only', () => {
   assert.equal(validProxyMode('system'), 'system')
