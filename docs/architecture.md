@@ -3,7 +3,7 @@
 `dsh-update-checker` is a DeepSeek Harness desktop plugin with two halves:
 
 - **Host** (`index.js` plus `lib/`) runs in the desktop process. It reads the update feed, downloads and verifies installers, builds the version catalog from tags and installer probes, and owns the durable state.
-- **Client** (`client.js`) runs in the renderer. It registers two rows under **Settings → General**, two overlay cards, and calls the host over the typert gateway.
+- **Client** (`client.js`) runs in the renderer. It registers two rows in the **Version & Updates** group of Settings → General (the `settings.general.group.updates.item` slot), two overlay cards, and calls the host over the typert gateway.
 
 The client is a single file loaded by `window.__ModuleLoader__.load`. It cannot import relative modules, so all UI strings, styles, and components stay inside its factory. The host is split into modules because `index.js` is imported by the plugin loader as a normal ESM entry.
 

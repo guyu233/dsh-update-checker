@@ -12,7 +12,7 @@ The built-in updater hides a build when this machine falls outside the feed's st
 
 ## What the settings row does
 
-While the development channel is selected, **Settings → General** shows **Check for updates** directly under **Update channel**.
+While the development channel is selected, **Settings → General → Version & Updates** shows **Check for updates** after the built-in **Update channel** and **Current version** rows.
 
 - **Automatic check**: every launch, once a day, or only when asked.
 - **Check for updates**: reads `nightly.yml` (or the channel document named by the installed `app-update.yml`), parses it, and compares the feed version with the installed version. No percentage filtering. `develop` in desktop settings is treated as `nightly`.
@@ -23,7 +23,7 @@ The installer is never launched by an agent tool. The `dsh_update_check` tool on
 
 ## DSH version installers
 
-Settings → General also shows **DSH version installers**. It reads tags from both `deepseek-ai/deepseek-harness` and `guyu233/deepseek-harness`, probes the official bin directory for every tag, and only then falls back to your GitHub releases for versions the official channel does not publish. The picker lists every version that has a real installer, not only versions newer than the installed build, so you can move to a newer rc, stay on a formal release, or deliberately install an older build.
+**Settings → General → Version & Updates** also shows **DSH version installers**, directly below the update row. It reads tags from both `deepseek-ai/deepseek-harness` and `guyu233/deepseek-harness`, probes the official bin directory for every tag, and only then falls back to your GitHub releases for versions the official channel does not publish. The picker lists every version that has a real installer, not only versions newer than the installed build, so you can move to a newer rc, stay on a formal release, or deliberately install an older build.
 
 The two sources are:
 

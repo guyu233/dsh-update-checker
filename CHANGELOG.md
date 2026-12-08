@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1 — 2026-12-08
+
+### Fixed
+
+- Both settings rows now register into the **Version & Updates** group (`settings.general.group.updates.item`) instead of the default **Preferences** group. They appear after the built-in **Update channel** and **Current version** rows, which is where the plugin belongs.
+
+### Compatibility
+
+- No host behavior, endpoint, installer, locale, or agent-tool change. `client.js` only changes the settings slot and its documentation.
+- The plugin version is `0.6.1`.
+
 ## 0.6.0 — 2026-12-08
 
 ### Added

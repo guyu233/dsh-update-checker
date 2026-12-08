@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { readFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -19,6 +19,13 @@ test('the host entry exports the plugin contract', () => {
   assert.deepEqual(host.inject, ['configEditor', 'tools'])
   assert.equal(typeof host.apply, 'function')
   assert.ok(host.Config !== null && typeof host.Config === 'object')
+})
+
+test('the client places both rows in the Version & Updates group', async () => {
+  const source = await readFile(new URL('../client.js', import.meta.url), 'utf8')
+  const registrations = source.match(/name: 'settings\.general\.group\.updates\.item'/gu) ?? []
+  assert.equal(registrations.length, 2)
+  assert.equal(source.includes("name: 'settings.general.item'"), false)
 })
 
 test('apply registers the service, the tool, and the timed checks', async () => {

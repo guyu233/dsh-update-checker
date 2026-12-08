@@ -1,6 +1,8 @@
-// client.js — settings row and confirmation for dsh-update-checker.
-// The row sits directly under the desktop update channel. It is registered only as a
-// General item; it draws nothing unless the desktop development channel is selected.
+// client.js — settings rows and confirmation for dsh-update-checker.
+// The rows sit in the Version & Updates group of Settings → General, after the
+// built-in update channel and current-version rows. The update row draws nothing
+// unless the desktop development channel is selected; the version picker draws
+// whenever the installed desktop version is known.
 // Styles use theme tokens and live inside the component, so unmounting removes them.
 
 window.__ModuleLoader__.load({
@@ -1084,15 +1086,15 @@ window.__ModuleLoader__.load({
 
         ctx.effect(() => {
           const stops = [
-            ctx.slots.inject('settings.general.item', () => ctx.slots.register({
-              name: 'settings.general.item',
+            ctx.slots.inject('settings.general.group.updates.item', () => ctx.slots.register({
+              name: 'settings.general.group.updates.item',
               id: 'upstream-update',
-              order: 96,
+              order: 102,
             }, UpdateRow)),
-            ctx.slots.inject('settings.general.item', () => ctx.slots.register({
-              name: 'settings.general.item',
+            ctx.slots.inject('settings.general.group.updates.item', () => ctx.slots.register({
+              name: 'settings.general.group.updates.item',
               id: 'alpha-update',
-              order: 97,
+              order: 103,
             }, AlphaRow)),
             ctx.slots.inject('shell.overlay', () => ctx.slots.register({
               name: 'shell.overlay',
