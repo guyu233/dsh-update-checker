@@ -1,0 +1,19 @@
+# Dependency and packaging artifacts
+
+node_modules/
+*.tgz
+*.zip
+coverage/
+.nyc_output/
+
+# Local logs and editor state
+
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Test scratch space
+
+test/.tmp/

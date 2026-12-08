@@ -8,6 +8,19 @@
   },
   "license": "MIT",
   "icon": "./icon.svg",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guyu233/dsh-update-checker.git"
+  },
+  "homepage": "https://github.com/guyu233/dsh-update-checker#readme",
+  "bugs": {
+    "url": "https://github.com/guyu233/dsh-update-checker/issues"
+  },
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "test": "node --import ./test/support/register.mjs --test test/alpha.test.js test/feed.test.js test/load.test.js test/support.test.js",
+    "prepack": "npm run check && npm test"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -21,13 +34,13 @@
   "files": [
     "index.js",
     "client.js",
-    "lib/typert.host.js",
-    "lib/feed.js",
-    "lib/alpha.js",
+    "lib/",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "docs/"
   ],
   "keywords": [
     "dsh",
