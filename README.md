@@ -103,6 +103,23 @@ npm pack        # runs check and test through prepack, then writes the tarball
 
 To use a local checkout, install the folder the same way as any other DSH plugin (the desktop profile keeps a link or a package install), then restart DeepSeek Harness. The client half is served from `client.js`; the host half is loaded by `cordis.patch.yml`.
 
+## Builds and releases
+
+`.github/workflows/build-release.yml` runs the check and the Node test suite on every push to `main`, every pull request, and every `v*` tag. The tag run also builds `dsh-update-checker-<version>.tgz`, writes a SHA-256 sidecar, checks that the tag matches `package.json`, and publishes a GitHub release with both files. The workflow can also be started manually from the Actions tab; a manual run on a tag republishes the assets.
+
+To release a new version:
+
+1. Update `package.json`, `CHANGELOG.md`, and the docs.
+2. Commit and push `main`.
+3. Tag the commit with `v<package.json version>` and push the tag.
+
+```sh
+git tag v0.6.1
+git push origin main v0.6.1
+```
+
+A rerun of the release job for an existing tag uploads the assets with `--clobber` instead of creating a duplicate release.
+
 ## Files on disk
 
 Under `%LOCALAPPDATA%\dsh-update-checker`:

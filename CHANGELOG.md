@@ -11,6 +11,11 @@
 - No host behavior, endpoint, installer, locale, or agent-tool change. `client.js` only changes the settings slot and its documentation.
 - The plugin version is `0.6.1`.
 
+### Repository
+
+- Added `.github/workflows/build-release.yml`: on Windows, it runs `npm run check`, `npm test`, builds the tarball, verifies a `v*` tag against `package.json`, uploads the package as a workflow artifact, and publishes a GitHub release with the `.tgz` and its SHA-256 sidecar.
+- Main and pull-request runs build and test without publishing; tag runs publish. Re-running a tag uploads assets with `--clobber`.
+
 ## 0.6.0 — 2026-12-08
 
 ### Added
