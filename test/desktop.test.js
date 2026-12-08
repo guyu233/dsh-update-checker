@@ -107,7 +107,19 @@ test('the picker exposes every catalog entry and permits an older selected versi
   assert.equal(alpha.selected.version, '0.2.2-rc.5')
   assert.equal(alpha.installable, true)
   assert.equal(alpha.older, true)
+  assert.equal(alpha.missingCurrent, false)
   assert.equal(alpha.phase, 'available')
+})
+
+test('the picker warns when the installed version is absent from the catalog', () => {
+  const facts = { applicable: false, identified: true, currentVersion: '0.2.3-alpha.4', channel: 'stable', feedUrl: null, installDir: 'C:\\Program Files\\DeepSeek Harness', reason: 'feed' }
+  const state = { alpha: { handoff: null, latest: null, lastCheckedAt: null, dismissedVersion: null } }
+  const settings = { enabled: false, deleteInstaller: false, cadence: 'launch', proxy: { mode: 'system', url: '' } }
+  const older = { version: '0.2.3-alpha.3', source: 'official', size: 200, kind: 'alpha', url: 'https://example.invalid/alpha.exe' }
+  runtime.alphaView = { phase: 'available', latest: older, selected: older, catalog: [older], error: null, prompt: false, progress: null }
+  const alpha = alphaSnapshot(facts, state, settings)
+  assert.equal(alpha.missingCurrent, true)
+  assert.equal(alpha.older, true)
 })
 
 test('an empty catalog never offers a remembered installer before the first check', () => {

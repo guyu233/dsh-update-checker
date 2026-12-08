@@ -125,6 +125,7 @@ window.__ModuleLoader__.load({
       alphaEnable: 'Check for new versions automatically',
       alphaChecking: 'Checking the official and GitHub installer channels…',
       alphaCurrent: 'The selected version is already installed.',
+      alphaCurrentMissing: 'The installed version {version} was not found in the official channel or your GitHub releases. Its installer could not be added to the list.',
       alphaAvailable: '{kind} {version} is available from {source}.',
       alphaSourceOfficial: 'the official channel',
       alphaSourceGithub: 'your GitHub releases (unofficial)',
@@ -217,6 +218,7 @@ window.__ModuleLoader__.load({
       alphaEnable: '自动检查新版本',
       alphaChecking: '正在检查官方和 GitHub 安装包渠道…',
       alphaCurrent: '所选版本已经安装。',
+      alphaCurrentMissing: '当前已安装的 {version} 没有在官方渠道或你的 GitHub Releases 中找到，暂时无法把它的安装包加入列表。',
       alphaAvailable: '发现{kind} {version}，来源：{source}。',
       alphaSourceOfficial: '官方渠道',
       alphaSourceGithub: '你的 GitHub Releases（非官方）',
@@ -866,6 +868,9 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'duc-title' }, t('alphaTitle')),
                 h('div', { className: 'duc-description' }, t('alphaDescription')),
                 state ? h('div', { className: state.tone, role: 'status', 'aria-live': 'polite' }, state.text) : null,
+                alpha.missingCurrent === true
+                  ? h('div', { className: 'duc-warn' }, t('alphaCurrentMissing', { version: alpha.currentVersion }))
+                  : null,
                 meta ? h('div', { className: 'duc-meta' }, meta) : null),
               h('div', { className: 'duc-controls' },
                 h('label', { className: 'duc-check' },

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.2 — 2026-12-08
+
+### Fixed
+
+- The installed version is always added as a catalog probe candidate. If tag discovery misses the user's GitHub repository, the current build can still be recovered from the official file or its GitHub release. Installed versions are never deduplicated out of the picker.
+- GitHub releases now fall back to the REST API (`releases/tags/v<version>`) before the expanded-assets HTML page, and the release list API replaces an empty `git ls-remote` result. The API supplies the asset name, size, URL, and SHA-256 without a separate HEAD request.
+- The picker exposes `missingCurrent` and shows an explicit warning when neither source has an installer for the installed version. A partial 15-entry official catalog can no longer look like a complete list with a mysteriously absent installed build.
+
+### Compatibility
+
+- No endpoint change. `alphaSnapshot` adds the read-only `missingCurrent` boolean.
+- The plugin version is `0.6.2`.
+
 ## 0.6.1 — 2026-12-08
 
 ### Fixed

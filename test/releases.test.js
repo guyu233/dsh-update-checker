@@ -15,7 +15,10 @@ import {
   ownAssetsPageUrl,
   ownInstallerName,
   ownInstallerUrl,
+  ownReleaseApiUrl,
   parseOwnAssets,
+  parseOwnRelease,
+  parseOwnReleaseVersions,
   parseTagRefs,
   releaseKind,
   versionOfInstaller,
@@ -127,6 +130,43 @@ test('official and GitHub URLs follow the published names', () => {
   assert.equal(ownInstallerName('0.2.3-alpha.4'), 'deepseek-harness-0.2.3-alpha.4-win-x64-unsigned.exe')
   assert.equal(ownInstallerUrl('0.2.3-alpha.4'), 'https://github.com/guyu233/deepseek-harness/releases/download/v0.2.3-alpha.4/deepseek-harness-0.2.3-alpha.4-win-x64-unsigned.exe')
   assert.equal(ownAssetsPageUrl('0.2.3-alpha.4'), 'https://github.com/guyu233/deepseek-harness/releases/expanded_assets/v0.2.3-alpha.4')
+  assert.equal(ownReleaseApiUrl('0.2.3-alpha.4'), 'https://api.github.com/repos/guyu233/deepseek-harness/releases/tags/v0.2.3-alpha.4')
+})
+
+test('parseOwnRelease reads the API asset size and digest', () => {
+  const payload = {
+    tag_name: 'v0.2.3-alpha.4',
+    assets: [
+      {
+        name: 'deepseek-harness-0.2.3-alpha.4-win-x64.exe.blockmap',
+        size: 123,
+        browser_download_url: 'https://github.com/guyu233/deepseek-harness/releases/download/v0.2.3-alpha.4/deepseek-harness-0.2.3-alpha.4-win-x64.exe.blockmap',
+      },
+      {
+        name: 'deepseek-harness-0.2.3-alpha.4-win-x64-unsigned.exe',
+        size: 330499784,
+        digest: 'sha256:AB175CBEF25AB68DE4DF1C693760EB8FF3CEDE1CBD66A183666F0206A325EA31',
+        browser_download_url: 'https://github.com/guyu233/deepseek-harness/releases/download/v0.2.3-alpha.4/deepseek-harness-0.2.3-alpha.4-win-x64-unsigned.exe',
+      },
+    ],
+  }
+  const asset = parseOwnRelease(payload, '0.2.3-alpha.4')
+  assert.equal(asset.name, 'deepseek-harness-0.2.3-alpha.4-win-x64-unsigned.exe')
+  assert.equal(asset.size, 330499784)
+  assert.equal(asset.sha256, 'ab175cbef25ab68de4df1c693760eb8ff3cede1cbd66a183666f0206a325ea31')
+  assert.match(asset.url, /releases\/download\/v0\.2\.3-alpha\.4/u)
+  assert.equal(parseOwnRelease(payload, '0.2.3-alpha.3'), null)
+  assert.equal(parseOwnRelease(null, '0.2.3-alpha.4'), null)
+})
+
+test('parseOwnReleaseVersions keeps semantic release tags only', () => {
+  assert.deepEqual(parseOwnReleaseVersions([
+    { tag_name: 'v0.2.3-alpha.4' },
+    { tag_name: 'v0.2.3-alpha.4' },
+    { tag_name: 'nightly' },
+    { tag_name: 'v0.2.2-rc.5' },
+  ]), ['0.2.3-alpha.4', '0.2.2-rc.5'])
+  assert.deepEqual(parseOwnReleaseVersions(null), [])
 })
 
 test('parseOwnAssets chooses the unsigned exe and reads its SHA-256', () => {
